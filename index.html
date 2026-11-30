@@ -77,6 +77,16 @@ pre{white-space:pre-wrap;word-break:break-word;font:13px/1.55 ui-monospace,Menlo
 .set-row .set-check input{width:22px;height:22px;margin:0;padding:0;accent-color:var(--acc)}
 .set-row.completed{background:rgba(95,211,166,.08);border-radius:10px}
 .set-row.completed .set-check{color:var(--acc)}
+.ranges{display:flex;gap:6px;margin:16px 0;flex-wrap:wrap}
+.ranges button{flex:1;min-height:44px;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--mut);font:inherit;font-size:14px}
+.ranges button[aria-pressed="true"]{color:var(--acc);border-color:var(--acc);background:rgba(95,211,166,.08)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.stats .card{margin:0;min-width:0}.stat-value{font-size:26px;letter-spacing:-.03em;font-weight:700}.stat-note{font-size:12px;color:var(--mut);margin-top:5px}
+.chart{display:block;width:100%;height:auto;overflow:visible}.chart text{fill:var(--mut);font:11px system-ui,sans-serif}.chart .grid{stroke:var(--line);stroke-width:1}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin:12px 0}.legend span:before{content:'';display:inline-block;width:16px;height:3px;background:var(--acc);margin-right:6px;vertical-align:middle}.legend span.raw:before{background:#8b96a3}
+.chart-detail{min-height:40px;color:var(--mut);font-size:13px;margin-top:8px}.chart-point{cursor:pointer;outline:none}.chart-point:focus{stroke:var(--txt);stroke-width:3}
+.week-bars{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));align-items:end;gap:6px;height:170px;margin-top:20px}.week-column{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;font-size:10px;color:var(--mut)}.week-bar{width:100%;max-width:34px;background:var(--acc);border-radius:6px 6px 2px 2px;min-height:4px}.week-column b{font-size:11px;color:var(--txt)}
+@media(max-width:360px){.stats .card{padding:12px}.stat-value{font-size:23px}}
 </style>
 </head>
 <body>
@@ -85,6 +95,7 @@ pre{white-space:pre-wrap;word-break:break-word;font:13px/1.55 ui-monospace,Menlo
   <button id="n-day"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>Today</button>
   <button id="n-list"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Days</button>
   <button id="n-ex"><svg viewBox="0 0 24 24"><path d="M6 8v8M3 10v4M18 8v8M21 10v4M6 12h12"/></svg>Exercises</button>
+  <button id="n-progress"><svg viewBox="0 0 24 24"><path d="M4 4v16h16M7 14l4-5 4 3 5-7"/></svg>Progress</button>
   <button id="n-bk"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg>Backup</button>
 </nav>
 <input type="file" id="file" accept=".json,application/json" hidden>
@@ -110,6 +121,8 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const filled=k=>db[k]&&Object.keys(db[k]).length>0;
 const monday=date=>addDays(date,-((new Date(date+'T12:00:00').getDay()+6)%7));
 let cur=today(),tab='day',weekStart=monday(today());
+let progressRange=30;
+let progressExercise='';
 
 function save(){try{localStorage.setItem(K,JSON.stringify(db))}catch(e){toast('Could not save data')}}
 function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2200)}
@@ -130,7 +143,108 @@ function render(){
   $('n-list').classList.toggle('on',tab==='list');
   $('n-bk').classList.toggle('on',tab==='bk');
   $('n-ex').classList.toggle('on',tab==='ex');
-  $('app').innerHTML='<div class="wrap">'+(tab==='day'?dayView():tab==='list'?listView():tab==='ex'?exercisesView():backupView())+'</div>';
+  $('n-progress').classList.toggle('on',tab==='progress');
+  $('app').innerHTML='<div class="wrap">'+(tab==='day'?dayView():tab==='list'?listView():tab==='ex'?exercisesView():tab==='progress'?progressView():backupView())+'</div>';
+}
+
+/* Calendar-based weight trends: missing days are never treated as zero. */
+function weightEntries(){
+  return Object.keys(db).filter(date=>/^\d{4}-\d{2}-\d{2}$/.test(date)&&fmt(new Date(date+'T12:00:00'))===date&&date<=today())
+    .map(date=>({date,value:Number(String(db[date]?.weight??'').replace(',','.').trim())}))
+    .filter(p=>Number.isFinite(p.value)&&p.value>0).sort((a,b)=>a.date.localeCompare(b.date));
+}
+const weightNumber=n=>n.toLocaleString('en-GB',{minimumFractionDigits:1,maximumFractionDigits:1});
+const weightChange=n=>(n>0?'+':n<0?'−':'')+weightNumber(Math.abs(n));
+const chartDate=date=>new Date(date+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+function weightTrend(entries,date){
+  const points=entries.filter(p=>p.date>=addDays(date,-6)&&p.date<=date);
+  return points.length?points.reduce((sum,p)=>sum+p.value,0)/points.length:null;
+}
+function progressView(){return weightProgressView()+exerciseProgressView()}
+function weightProgressView(){
+  const all=weightEntries(),end=today(),start=progressRange?addDays(end,1-progressRange):(all[0]?.date||addDays(end,-29));
+  const points=all.filter(p=>p.date>=start),first=points[0],last=points.at(-1);
+  let h='<div class="top"><div><h1>Progress</h1><div class="sub">Your weight, over time</div></div></div>';
+  h+='<div class="ranges" role="group" aria-label="Chart date range">'+[[30,'30 days'],[90,'90 days'],[180,'6 months'],[0,'All time']].map(([n,label])=>`<button data-a="progress-range" data-range="${n}" aria-pressed="${progressRange===n}">${label}</button>`).join('')+'</div>';
+  if(!points.length)return h+`<div class="card big"><h2>No weight measurements in this period</h2><p class="hint">Log your morning weight in Today to start your chart.${all.length?' Try a longer date range to see earlier entries.':''}</p><button class="btn" data-a="log-weight">Log weight</button></div>`;
+  const change=last.value-first.value,avg=weightTrend(all,last.date);
+  h+=`<div class="stats"><div class="card"><h2>Latest weight</h2><div class="stat-value">${weightNumber(last.value)} <small>kg</small></div><div class="stat-note">${chartDate(last.date)}</div></div><div class="card"><h2>Period change</h2><div class="stat-value">${points.length>1?weightChange(change)+' <small>kg</small>':'—'}</div><div class="stat-note">${points.length>1?chartDate(first.date)+' → '+chartDate(last.date):'Add a second measurement'}</div></div><div class="card"><h2>7-day average</h2><div class="stat-value">${weightNumber(avg)} <small>kg</small></div><div class="stat-note">Measurements in the 7 days ending ${chartDate(last.date)}</div></div><div class="card"><h2>Measurements</h2><div class="stat-value">${points.length}</div><div class="stat-note">In the selected period</div></div></div>`;
+  h+=`<div class="card"><h2>Weight history · kg</h2><div class="legend"><span class="raw">Daily weight</span><span>7-day average</span></div>${weightChart(all,points,start,end)}<div id="chart-detail" class="chart-detail" aria-live="polite">Tap a point to see its date and weight.</div><p class="hint">The average uses recorded measurements from the previous 7 calendar days. Missing days are skipped. Lines connect recorded days.</p></div>`;
+  const weeks=Array.from({length:8},(_,i)=>{
+    const date=addDays(monday(end),(i-7)*7),values=all.filter(p=>p.date>=date&&p.date<=addDays(date,6));
+    return {date,count:values.length,value:values.length?values.reduce((s,p)=>s+p.value,0)/values.length:null};
+  });
+  const values=weeks.filter(w=>w.count).map(w=>w.value),lo=Math.min(...values)-.5,hi=Math.max(...values)+.5;
+  h+='<div class="card"><h2>Weekly averages · last 8 weeks</h2><div class="week-bars">'+weeks.map(w=>`<div class="week-column" title="${esc(chartDate(w.date)+': '+(w.count?weightNumber(w.value)+' kg, '+w.count+' measurements':'No measurements'))}"><b>${w.count?weightNumber(w.value):'—'}</b>${w.count?`<div class="week-bar" style="height:${24+80*(w.value-lo)/(hi-lo)}px"></div>`:''}<span>${chartDate(w.date)}</span></div>`).join('')+'</div><p class="hint">Weeks start on Monday. Bar heights show relative differences; the scale does not start at zero. The current week may be incomplete.</p></div>';
+  h+='<details class="card"><summary>View measurements in this period</summary>'+points.slice().reverse().map(p=>`<button class="day" data-d="${p.date}"><span>${chartDate(p.date)} ${p.date.slice(0,4)}</span><b>${weightNumber(p.value)} kg</b></button>`).join('')+'</details>';
+  return h;
+}
+function weightChart(all,points,start,end){
+  const width=440,height=240,left=46,right=16,top=16,bottom=32;
+  const trends=points.map(p=>({...p,value:weightTrend(all,p.date)}));
+  const values=[...points,...trends].map(p=>p.value),min=Math.min(...values),max=Math.max(...values),padding=Math.max(.5,(max-min)*.15),lo=min-padding,hi=max+padding;
+  const stamp=date=>Date.parse(date+'T12:00:00Z'),duration=Math.max(86400000,stamp(end)-stamp(start));
+  const x=date=>left+(stamp(date)-stamp(start))/duration*(width-left-right),y=value=>top+(hi-value)/(hi-lo)*(height-top-bottom);
+  const path=ps=>ps.map((p,i)=>(i?'L':'M')+x(p.date).toFixed(2)+','+y(p.value).toFixed(2)).join(' ');
+  let svg=`<svg class="chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Weight history from ${esc(start)} to ${esc(end)}"><title>Daily weight and 7-day average in kilograms</title>`;
+  for(let i=0;i<4;i++){const value=lo+(hi-lo)*i/3,yy=y(value);svg+=`<line class="grid" x1="${left}" x2="${width-right}" y1="${yy}" y2="${yy}"/><text x="${left-8}" y="${yy+4}" text-anchor="end">${weightNumber(value)}</text>`}
+  svg+=`<text x="${left}" y="${height-7}">${chartDate(start)}</text><text x="${width-right}" y="${height-7}" text-anchor="end">${chartDate(end)}</text><path d="${path(points)}" fill="none" stroke="#8b96a3" stroke-width="1.5"/><path d="${path(trends)}" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round"/>`;
+  points.forEach(p=>{const label=`${short(p.date)}: ${weightNumber(p.value)} kg · 7-day average ${weightNumber(weightTrend(all,p.date))} kg`;svg+=`<circle class="chart-point" cx="${x(p.date)}" cy="${y(p.value)}" r="7" fill="transparent" stroke="#8b96a3" stroke-width="1.5" tabindex="0" role="button" aria-label="${esc(label)}" data-point="${esc(label)}"><title>${esc(label)}</title></circle>`});
+  return svg+'</svg>';
+}
+
+function exerciseNames(){
+  return [...new Set(Object.values(db).flatMap(d=>cleanWorkout(d?.workout)?.exercises.map(x=>x.name)||[]))].sort((a,b)=>a.localeCompare(b));
+}
+function exerciseSessions(name){
+  return Object.keys(db).filter(date=>/^\d{4}-\d{2}-\d{2}$/.test(date)&&fmt(new Date(date+'T12:00:00'))===date&&date<=today()).sort().flatMap(date=>{
+    const sets=(cleanWorkout(db[date]?.workout)?.exercises||[]).filter(x=>x.name===name).flatMap(x=>x.sets)
+      .filter(s=>s.done&&s.reps!==''&&Number(s.reps)>0);
+    if(!sets.length)return [];
+    const weighted=sets.filter(s=>s.weight!=='');
+    return [{date,sets,reps:sets.reduce((sum,s)=>sum+Number(s.reps),0),weight:weighted.length?Math.max(...weighted.map(s=>Number(s.weight))):null}];
+  });
+}
+function exerciseProgressView(){
+  const names=exerciseNames();
+  let h='<div class="top" style="margin-top:28px"><div><h1>Exercise progress</h1><div class="sub">Completed sets, across all training plans</div></div></div>';
+  if(!names.length)return h+'<div class="card"><p class="hint">Log exercises and mark your sets as completed to see your progress here.</p></div>';
+  if(!names.includes(progressExercise))progressExercise=names[0];
+  h+=`<div class="card"><label for="progress-exercise">Exercise</label><select class="plan-input" id="progress-exercise">${names.map(n=>`<option value="${esc(n)}" ${n===progressExercise?'selected':''}>${esc(n)}</option>`).join('')}</select><p class="hint">Uses the date range selected above. Exercises with the same name share one history, including exercises added for a single day.</p></div>`;
+  const sessions=exerciseSessions(progressExercise).filter(s=>!progressRange||s.date>=addDays(today(),1-progressRange));
+  if(!sessions.length)return h+'<div class="card"><p class="hint">No completed sets with repetitions for this exercise in this period. Mark sets as completed or select a longer date range.</p></div>';
+  for(const [key,title,unit,description] of [['weight','Heaviest completed set','kg','Highest weight per session, using completed sets with repetitions and a recorded weight.'],['reps','Total repetitions','reps','Sum of repetitions across completed sets in each session. More sets can increase this total.']]){
+    const points=sessions.filter(s=>s[key]!==null).map(s=>({date:s.date,value:s[key]}));
+    h+=`<div class="card"><h2>${title} · ${unit}</h2>${points.length?exerciseChart(points,unit):'<p class="hint">No weights recorded for these completed sets.</p>'}<p class="hint">${description}</p></div>`;
+  }
+  h+='<details class="card"><summary>Session details · '+sessions.length+' sessions</summary>'+sessions.slice().reverse().map(s=>`<button class="day" data-d="${s.date}"><div><b>${short(s.date)}</b><span class="m">${s.sets.map(row=>(row.weight!==''?esc(row.weight)+' kg':'Bodyweight / no weight')+' × '+esc(row.reps)).join(' · ')}</span></div></button>`).join('')+'</details>';
+  return h;
+}
+function exerciseChart(points,unit){
+  const width=440,height=210,left=46,right=16,top=18,bottom=32;
+  const values=points.map(p=>p.value),min=Math.min(...values),max=Math.max(...values),padding=Math.max(1,(max-min)*.15),lo=Math.max(0,min-padding),hi=max+padding;
+  const stamp=date=>Date.parse(date+'T12:00:00Z'),start=stamp(points[0].date),end=stamp(points.at(-1).date);
+  const x=p=>points.length===1?(left+width-right)/2:left+(stamp(p.date)-start)/Math.max(86400000,end-start)*(width-left-right);
+  const y=p=>top+(hi-p.value)/(hi-lo)*(height-top-bottom);
+  let svg=`<svg class="chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(progressExercise)}: ${unit} per session"><title>${esc(progressExercise)} · ${unit}. Exact values are available in session details.</title>`;
+  for(let i=0;i<4;i++){const v=lo+(hi-lo)*i/3,yy=y({value:v});svg+=`<line class="grid" x1="${left}" x2="${width-right}" y1="${yy}" y2="${yy}"/><text x="${left-8}" y="${yy+4}" text-anchor="end">${weightNumber(v)}</text>`}
+  svg+=`<path d="${points.map((p,i)=>(i?'L':'M')+x(p).toFixed(2)+','+y(p).toFixed(2)).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round"/>`;
+  points.forEach(p=>{svg+=`<circle cx="${x(p)}" cy="${y(p)}" r="4" fill="var(--acc)"><title>${short(p.date)}: ${p.value} ${unit}</title></circle>`});
+  svg+=`<text x="${left}" y="${height-7}">${chartDate(points[0].date)}</text>`;
+  if(points.length>1)svg+=`<text x="${width-right}" y="${height-7}" text-anchor="end">${chartDate(points.at(-1).date)}</text>`;
+  return svg+'</svg>';
+}
+
+function addDayExercise(date,name){
+  const workout=db[date]?.workout,trimmed=name.trim();
+  if(!workout||!trimmed||trimmed.length>120)return false;
+  workout.exercises.push({name:trimmed,notes:'',sets:[blankSet()]});
+  return true;
+}
+function removeDayExercise(date,index){
+  const workout=db[date]?.workout;
+  if(!workout||!Number.isInteger(index)||index<0||index>=workout.exercises.length)return false;
+  workout.exercises.splice(index,1);return true;
 }
 
 function dayView(){
@@ -213,8 +327,9 @@ function workoutView(d){
     x.sets.forEach((row,j)=>{
       h+=`<div class="set-row ${row.done?'completed':''}"><label class="set-check" for="set-done-${i}-${j}"><input id="set-done-${i}-${j}" type="checkbox" data-workout="done" data-ex="${i}" data-set="${j}" aria-label="Mark ${esc(x.name)} set ${j+1} as completed" ${row.done?'checked':''}><span>${j+1}</span></label><input type="number" min="0" step="any" inputmode="decimal" data-workout="weight" data-ex="${i}" data-set="${j}" aria-label="${esc(x.name)} set ${j+1} weight in kg" placeholder="kg" value="${esc(row.weight)}"><input type="number" min="0" step="1" inputmode="numeric" data-workout="reps" data-ex="${i}" data-set="${j}" aria-label="${esc(x.name)} set ${j+1} repetitions" placeholder="reps" value="${esc(row.reps)}"><button class="remove-set" data-a="remove-set" data-ex="${i}" data-set="${j}" aria-label="Remove set ${j+1} from ${esc(x.name)}">×</button></div>`;
     });
-    h+=`<button class="btn s" data-a="add-set" data-ex="${i}">+ Add set</button><label for="exercise-note-${i}">Exercise note</label><textarea id="exercise-note-${i}" data-workout="notes" data-ex="${i}" placeholder="Technique, effort, or other notes">${esc(x.notes)}</textarea></section>`;
+    h+=`<button class="btn s" data-a="add-set" data-ex="${i}">+ Add set</button><label for="exercise-note-${i}">Exercise note</label><textarea id="exercise-note-${i}" data-workout="notes" data-ex="${i}" placeholder="Technique, effort, or other notes">${esc(x.notes)}</textarea><button class="btn s" data-a="remove-exercise" data-ex="${i}">Remove exercise from this day</button></section>`;
   });
+  h+=`<form id="day-exercise-form" class="workout-exercise"><label for="day-exercise-name">Add an exercise for this day</label><input id="day-exercise-name" class="plan-input" name="exercise" list="known-exercises" maxlength="120" required placeholder="Choose or type an exercise"><datalist id="known-exercises">${[...new Set([...plans.flatMap(p=>p.exercises),...exerciseNames()])].sort().map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist><button class="btn s" type="submit">+ Add exercise to this day</button><p class="hint">Add or remove exercises here to adjust only this day's workout. Your saved training plan stays unchanged.</p></form>`;
   return h+'</div>';
 }
 function renderWorkout(){
@@ -343,6 +458,11 @@ function restore(text){
 
 /* ---------- events ---------- */
 document.addEventListener('submit',e=>{
+  if(e.target.id==='day-exercise-form'){
+    e.preventDefault();
+    if(addDayExercise(cur,$('day-exercise-name').value)){save();renderWorkout();toast('Exercise added for this day')}
+    return;
+  }
   if(e.target.id!=='plan-form')return;
   e.preventDefault();
   const name=$('plan-name').value.trim(),exercises=$('plan-exercises').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
@@ -355,6 +475,7 @@ document.addEventListener('submit',e=>{
   if(persistPlans(next)){editingPlan=null;render();toast(editing?'Training plan updated':'Training plan added')}
 });
 document.addEventListener('change',e=>{
+  if(e.target.id==='progress-exercise'){progressExercise=e.target.value;render();return}
   if(e.target.dataset&&e.target.dataset.workout==='done'){
     const w=db[cur]&&db[cur].workout,x=w&&w.exercises[Number(e.target.dataset.ex)];
     const row=x&&x.sets[Number(e.target.dataset.set)];if(!row)return;
@@ -420,6 +541,15 @@ document.addEventListener('click',async e=>{
   if(dd){cur=dd.dataset.d;tab='day';render();toTop();return}
   const a=e.target.closest('[data-a]');if(!a)return;
   const act=a.dataset.a;
+  if(act==='remove-exercise'){
+    const index=Number(a.dataset.ex),exercise=db[cur]?.workout?.exercises[index];
+    if(exercise&&confirm('Remove "'+exercise.name+'" and its sets from this day only? Your training plan will stay unchanged.')){
+      if(removeDayExercise(cur,index)){save();renderWorkout();toast('Exercise removed from this day')}
+    }
+    return;
+  }
+  if(act==='progress-range'){progressRange=Number(a.dataset.range);render();return}
+  if(act==='log-weight'){cur=today();tab='day';render();toTop();$('i-weight').focus();return}
   if(act==='open-plans'){tab='ex';render();toTop();return}
   if(act==='add-set'||act==='remove-set'){
     const w=db[cur]&&db[cur].workout,x=w&&w.exercises[Number(a.dataset.ex)];
@@ -460,6 +590,11 @@ $('n-day').onclick=()=>{cur=today();tab='day';render();toTop()};
 $('n-list').onclick=()=>{weekStart=monday(today());tab='list';render();toTop()};
 $('n-ex').onclick=()=>{tab='ex';render();toTop()};
 $('n-bk').onclick=()=>{tab='bk';render();toTop()};
+$('n-progress').onclick=()=>{tab='progress';render();toTop()};
+function showChartPoint(e){const point=e.target.closest('[data-point]');if(point&&$('chart-detail'))$('chart-detail').textContent=point.dataset.point}
+document.addEventListener('click',showChartPoint);
+document.addEventListener('focusin',showChartPoint);
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-point]')){e.preventDefault();showChartPoint(e)}});
 $('cp').onclick=async()=>{const ok=await copy($('rep').textContent);toast(ok?'Copied to clipboard':'Copy failed')};
 $('cl').onclick=()=>$('sheet').classList.remove('show');
 $('sheet').onclick=e=>{if(e.target.id==='sheet')$('sheet').classList.remove('show')};
