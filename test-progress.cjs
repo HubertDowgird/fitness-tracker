@@ -72,3 +72,32 @@ assert.doesNotMatch(run('exerciseProgressView()'), /NaN|Infinity/);
 run("db[today()].workout.exercises[0].sets=[{weight:'',reps:'5',done:true}];progressRange=30");
 assert.match(run('exerciseProgressView()'), /No weights recorded/);
 console.log('PASS: day-only additions/removals, plan isolation, backup round-trip, future plan prefill, completed-set charts, date filters, zero/bodyweight handling.');
+
+run("db={[today()]:{weight:'80',notes:'keep',done:1,workout:{planName:'A',exercises:[]}}}");
+assert.equal(run("importSteps('FITSTEPS|'+today()+'|1234')"), run('today()'));
+assert.equal(run('db[today()].steps'), '1234');
+assert.equal(run('db[today()].weight'), '80');
+assert.equal(run('db[today()].done'), 1);
+assert.equal(run("importSteps('FITSTEPS|'+today()+'|1500');db[today()].steps"), '1500');
+assert.equal(run("importSteps('FITSTEPS|'+today()+'|0');db[today()].steps"), '0');
+for(const payload of ['FITSTEPS|2026-02-31|1','FITSTEPS|2099-01-01|1','FITSTEPS|2026-01-01|-1','FITSTEPS|2026-01-01|1.5','FITSTEPS|2026-01-01|1,000','FITSTEPS|2026-01-01|9007199254740992','anything']) {
+  assert.throws(()=>run('parseStepsImport('+JSON.stringify(payload)+')'));
+}
+run('globalThis.beforeFailedSave=JSON.stringify(db)');
+context.localStorage.setItem=()=>{throw new Error('Storage full')};
+assert.throws(()=>run("importSteps('FITSTEPS|'+today()+'|999')"));
+assert.equal(run('JSON.stringify(db)'), run('beforeFailedSave'));
+context.localStorage.setItem=()=>{};
+run(`db={};
+ for(let i=1;i<=7;i++)db[addDays(today(),-i)]={workout:{planName:'A',exercises:[{name:'Row',sets:[{weight:String(70-i),reps:'8',done:true},{weight:'999',reps:'100',done:false}]}]}};
+ db[today()]={sh:'8',sm:'10',ss:'90'};
+ db[addDays(today(),1)]={workout:db[addDays(today(),-1)].workout};`);
+assert.equal(run('recentWorkouts().length'),5);
+assert.equal(run('recentWorkouts()[0].date'),run('addDays(today(),-1)'));
+assert.match(run("previousExerciseView('Row',today())"), /69 kg × 8 reps/);
+assert.doesNotMatch(run('recentWorkoutsView()'), /999 kg/);
+assert.match(run('recentWorkoutsView()'), /Open this day/);
+assert.doesNotMatch(run('dayView()'), /Sleep|i-sh|i-sm|i-ss|card big/);
+assert.doesNotMatch(run('report(today())'), /SLEEP/);
+assert.match(run('stepsImportView()'), /Fitness Steps/);
+console.log('PASS: validated step import, idempotent totals, zero steps, storage failure, existing data preservation, recent completed sets and sleep-free UI/report.');
