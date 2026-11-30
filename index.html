@@ -388,12 +388,12 @@ function switchDayExercise(date,index,name){
 function exerciseChoiceView(w,index,date){
   const x=w.exercises[index],slot=slotIdentity(w,index),alternatives=exerciseAlternatives(w,index,date);
   const names=[...new Set([slot.name,...alternatives.map(a=>a.name),...(x.variantDrafts||[]).map(d=>d.name),x.name])];
-  let h=`<details class="workout-exercise" ${alternatives.length||x.name!==slot.name?'open':''}><summary>Choose exercise · ${esc(slot.name)} in plan</summary><p class="hint">Choose one version for this day. Each version has its own weight and repetition history. Switching back keeps today's entered sets.</p>`;
+  let h=`<form class="replace-exercise-form" data-ex="${index}"><label for="replace-name-${index}">Replace exercise ${index+1} for this day</label><input class="plan-input" id="replace-name-${index}" name="replacement" maxlength="120" required placeholder="Replacement exercise name"><button class="btn s" type="submit">Replace exercise ${index+1} in this position</button></form><details class="workout-exercise" ${alternatives.length||x.name!==slot.name?'open':''}><summary>Previous alternatives · ${esc(slot.name)} in plan</summary><p class="hint">Choose one version for this day. Each version has its own weight and repetition history. Switching back keeps today's entered sets.</p>`;
   names.forEach((name,j)=>{
     const previous=lastExerciseResult(name,date),alternative=alternatives.find(a=>a.name===name);
     h+=`<div class="card"><b class="plan-name">${esc(name)}</b><div class="sub">${name===slot.name?'Planned exercise':alternative?'Used instead on '+short(alternative.date):'Alternative for this day'}${name===x.name?' · Selected':''}</div>${previous?`<p class="hint">Last performed ${short(previous.date)}<br>${esc(completedSetsText(previous.sets))}</p>`:'<p class="hint">No previous completed sets.</p>'}<button class="btn s" data-a="choose-variant" data-ex="${index}" data-name="${esc(name)}" ${name===x.name?'disabled':''}>${name===x.name?'Selected':'Use this exercise'}</button></div>`;
   });
-  h+=`<form class="replace-exercise-form" data-ex="${index}"><label for="replace-name-${index}">Use another exercise</label><input class="plan-input" id="replace-name-${index}" name="replacement" maxlength="120" required placeholder="e.g. Barbell bench press"><button class="btn s" type="submit">Replace for this day</button></form></details>`;
+  h+='</details>';
   return h;
 }
 function cleanWorkout(value){
@@ -427,15 +427,15 @@ function workoutView(d){
   if(w.planName)h+=`<p class="plan-name"><b>${esc(w.planName)}</b></p>`;
   if(w.previousDate)h+=`<p class="hint">Sets prefilled from ${short(w.previousDate)}. Adjust them to what you do today. Exercise notes start empty.</p>`;
   w.exercises.forEach((x,i)=>{
+    h+=`<section class="workout-exercise" id="workout-exercise-${i}"><h3>${i+1}. ${esc(x.name)}</h3>${x.previousDate?`<p class="hint">Completed sets from ${short(x.previousDate)}. Adjust for today.</p>`:''}<div class="sub">${x.sets.filter(row=>row.done===true).length}/${x.sets.length} sets completed</div><div class="set-row set-head" aria-hidden="true"><span>Set</span><span>Weight (kg)</span><span>Reps</span><span></span></div>`;
     h+=exerciseChoiceView(w,i,cur);
-    h+=`<section class="workout-exercise"><h3>${esc(x.name)}</h3>${x.previousDate?`<p class="hint">Completed sets from ${short(x.previousDate)}. Adjust for today.</p>`:''}<div class="sub">${x.sets.filter(row=>row.done===true).length}/${x.sets.length} sets completed</div><div class="set-row set-head" aria-hidden="true"><span>Set</span><span>Weight (kg)</span><span>Reps</span><span></span></div>`;
     x.sets.forEach((row,j)=>{
       h+=`<div class="set-row ${row.done?'completed':''}"><label class="set-check" for="set-done-${i}-${j}"><input id="set-done-${i}-${j}" type="checkbox" data-workout="done" data-ex="${i}" data-set="${j}" aria-label="Mark ${esc(x.name)} set ${j+1} as completed" ${row.done?'checked':''}><span>${j+1}</span></label><input type="number" min="0" step="any" inputmode="decimal" data-workout="weight" data-ex="${i}" data-set="${j}" aria-label="${esc(x.name)} set ${j+1} weight in kg" placeholder="kg" value="${esc(row.weight)}"><input type="number" min="0" step="1" inputmode="numeric" data-workout="reps" data-ex="${i}" data-set="${j}" aria-label="${esc(x.name)} set ${j+1} repetitions" placeholder="reps" value="${esc(row.reps)}"><button class="remove-set" data-a="remove-set" data-ex="${i}" data-set="${j}" aria-label="Remove set ${j+1} from ${esc(x.name)}">×</button></div>`;
     });
     h+=previousExerciseView(x.name,cur);
     h+=`<button class="btn s" data-a="add-set" data-ex="${i}">+ Add set</button><label for="exercise-note-${i}">Exercise note</label><textarea id="exercise-note-${i}" data-workout="notes" data-ex="${i}" placeholder="Technique, effort, or other notes">${esc(x.notes)}</textarea><button class="btn s" data-a="remove-exercise" data-ex="${i}">Remove exercise from this day</button></section>`;
   });
-  h+=`<form id="day-exercise-form" class="workout-exercise"><label for="day-exercise-name">Add an exercise for this day</label><input id="day-exercise-name" class="plan-input" name="exercise" list="known-exercises" maxlength="120" required placeholder="Choose or type an exercise"><datalist id="known-exercises">${[...new Set([...plans.flatMap(p=>p.exercises),...exerciseNames()])].sort().map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist><button class="btn s" type="submit">+ Add exercise to this day</button><p class="hint">Add or remove exercises here to adjust only this day's workout. Your saved training plan stays unchanged.</p></form>`;
+  h+=`<form id="day-exercise-form" class="workout-exercise"><label for="day-exercise-name">Add an extra exercise at the end</label><input id="day-exercise-name" class="plan-input" name="exercise" list="known-exercises" maxlength="120" required placeholder="Choose or type an exercise"><datalist id="known-exercises">${[...new Set([...plans.flatMap(p=>p.exercises),...exerciseNames()])].sort().map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist><button class="btn s" type="submit">+ Add extra exercise at the end</button><p class="hint">To replace an existing exercise in its current position, use Replace directly under that exercise. Your saved training plan stays unchanged.</p></form>`;
   return h+'</div>';
 }
 function renderWorkout(){
@@ -563,7 +563,8 @@ function restore(text){
 document.addEventListener('submit',e=>{
   if(e.target.classList.contains('replace-exercise-form')){
     e.preventDefault();
-    if(switchDayExercise(cur,Number(e.target.dataset.ex),e.target.elements.replacement.value)){save();renderWorkout();toast('Exercise replaced for this day')}
+    const index=Number(e.target.dataset.ex);
+    if(switchDayExercise(cur,index,e.target.elements.replacement.value)){save();renderWorkout();$('workout-exercise-'+index)?.scrollIntoView({block:'start'});toast('Exercise replaced in position '+(index+1))}
     return;
   }
   if(e.target.id==='day-exercise-form'){
@@ -651,7 +652,8 @@ document.addEventListener('click',async e=>{
   const a=e.target.closest('[data-a]');if(!a)return;
   const act=a.dataset.a;
   if(act==='choose-variant'){
-    if(switchDayExercise(cur,Number(a.dataset.ex),a.dataset.name)){save();renderWorkout();toast('Exercise selected for this day')}
+    const index=Number(a.dataset.ex);
+    if(switchDayExercise(cur,index,a.dataset.name)){save();renderWorkout();$('workout-exercise-'+index)?.scrollIntoView({block:'start'});toast('Exercise selected in position '+(index+1))}
     return;
   }
   if(act==='open-steps'){tab='steps';render();toTop();return}

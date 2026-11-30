@@ -138,3 +138,16 @@ assert.equal(run('exerciseAlternatives(db[cur].workout,1,cur)[0].name'),'Machine
 run("db[cur].workout.planId='other'");
 assert.equal(run('exerciseAlternatives(db[cur].workout,1,cur).length'),0);
 console.log('PASS: persistent slot alternatives, separate exercise history after a month, default plan selection, draft restoration, backup metadata and duplicate-slot isolation.');
+
+run(`db={};cur=today();plans=[{id:'order',name:'Order test',exercises:['First','Second','Third']}];db[cur]={workout:workoutFromPlan(plans[0],cur)};
+ db[cur].workout.exercises[1].sets=[{weight:'50',reps:'8',done:true}];
+ switchDayExercise(cur,0,'Replacement');`);
+assert.equal(run("db[cur].workout.exercises.map(x=>x.name).join(',')"),'Replacement,Second,Third');
+assert.equal(run('db[cur].workout.exercises[1].sets[0].weight'),'50');
+const orderedHtml=run('workoutView(db[cur])');
+assert.ok(orderedHtml.indexOf('1. Replacement')<orderedHtml.indexOf('2. Second'));
+assert.ok(orderedHtml.indexOf('2. Second')<orderedHtml.indexOf('3. Third'));
+assert.ok(orderedHtml.indexOf('Replace exercise 1 in this position')<orderedHtml.indexOf('Previous alternatives'));
+assert.equal((orderedHtml.match(/replace-exercise-form/g)||[]).length,3);
+assert.match(orderedHtml,/Add extra exercise at the end/);
+console.log('PASS: replacing first exercise preserves position, workout length, neighboring sets and numbered rendering.');
