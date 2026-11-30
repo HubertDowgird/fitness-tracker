@@ -310,12 +310,10 @@ function dayView(){
     for(const [k,l,u,m] of c.r){
       h+=`<div class="row">${c.big?'':`<label for="i-${k}">${l}</label>`}<div class="f"><input id="i-${k}" data-k="${k}" inputmode="${m}" autocomplete="off" placeholder="–" value="${d[k]!==undefined?esc(d[k]):''}">${u?`<span class="u">${u}</span>`:''}</div></div>`;
     }
-    if(c.t==='Activity')h+='<button class="btn s" data-a="open-steps">Import steps from Apple Health</button>';
     h+='</div>';
   }
   h+=workoutView(d);
   h+=recentWorkoutsView(cur);
-  h+=`<div class="card"><h2>Notes</h2><textarea data-k="notes" placeholder="How did the day go?">${esc(d.notes||'')}</textarea></div>`;
   h+=d.done
     ?`<button class="btn" data-a="copy">Copy report</button><button class="btn s" data-a="reopen">Reopen day</button>`
     :`<button class="btn" data-a="close">Close day and copy report</button>`;
