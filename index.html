@@ -338,15 +338,60 @@ function workoutFromPlan(plan,date){
   const exercises=plan.exercises.map((name,i)=>{
     const occurrence=plan.exercises.slice(0,i).filter(x=>x===name).length;
     for(const item of history){
-      const old=item.workout.exercises.filter(x=>x.name===name)[occurrence];
+      const old=item.workout.exercises.find((x,j)=>{const slot=slotIdentity(item.workout,j);return x.name===name&&slot.name===name&&slot.occurrence===occurrence});
       const sets=old?old.sets.filter(row=>row.done===true&&(row.weight!==''||row.reps!=='')):[];
-      if(sets.length)return {name,notes:'',previousDate:item.date,sets:sets.map(row=>({...row,done:false}))};
+      if(sets.length)return {name,originalName:name,slotOccurrence:occurrence,notes:'',previousDate:item.date,sets:sets.map(row=>({...row,done:false}))};
     }
-    return {name,notes:'',sets:[blankSet()]};
+    return {name,originalName:name,slotOccurrence:occurrence,notes:'',sets:[blankSet()]};
   });
   return {planId:plan.id,planName:plan.name,exercises};
 }
 function blankSet(){return {weight:'',reps:'',done:false}}
+function sameWorkoutPlan(a,b){return a.planId&&b.planId?a.planId===b.planId:a.planName===b.planName}
+function slotIdentity(workout,index){
+  const x=workout.exercises[index],name=x.originalName||x.name;
+  return {name,occurrence:x.slotOccurrence??workout.exercises.slice(0,index).filter(e=>(e.originalName||e.name)===name).length};
+}
+function exerciseAlternatives(workout,index,date){
+  const slot=slotIdentity(workout,index),found=new Map();
+  for(const item of recentWorkouts(date,Number.MAX_SAFE_INTEGER)){
+    if(!sameWorkoutPlan(workout,item.workout))continue;
+    item.workout.exercises.forEach((x,i)=>{
+      const old=slotIdentity(item.workout,i);
+      if(old.name===slot.name&&old.occurrence===slot.occurrence&&x.name!==slot.name&&!found.has(x.name)&&x.sets.some(s=>s.done))found.set(x.name,item.date);
+    });
+  }
+  return [...found].map(([name,date])=>({name,date}));
+}
+function lastExerciseResult(name,date){
+  for(const item of recentWorkouts(date,Number.MAX_SAFE_INTEGER)){
+    const sets=item.workout.exercises.filter(x=>x.name===name).flatMap(x=>x.sets).filter(s=>s.done&&(s.weight!==''||s.reps!==''));
+    if(sets.length)return {date:item.date,sets};
+  }
+  return null;
+}
+function switchDayExercise(date,index,name){
+  const w=db[date]?.workout,x=w?.exercises[index],trimmed=String(name).trim();
+  if(!x||!trimmed||trimmed.length>120)return false;
+  if(x.name===trimmed)return true;
+  const slot=slotIdentity(w,index),drafts=(x.variantDrafts||[]).filter(d=>d.name!==x.name);
+  drafts.push({name:x.name,notes:x.notes,sets:x.sets.map(s=>({...s})),...(x.previousDate?{previousDate:x.previousDate}:{})});
+  const draft=drafts.find(d=>d.name===trimmed),previous=lastExerciseResult(trimmed,date);
+  const selected=draft||{name:trimmed,notes:'',sets:previous?previous.sets.map(s=>({...s,done:false})):[blankSet()],...(previous?{previousDate:previous.date}:{})};
+  w.exercises[index]={...selected,originalName:slot.name,slotOccurrence:slot.occurrence,variantDrafts:drafts.filter(d=>d.name!==trimmed)};
+  return true;
+}
+function exerciseChoiceView(w,index,date){
+  const x=w.exercises[index],slot=slotIdentity(w,index),alternatives=exerciseAlternatives(w,index,date);
+  const names=[...new Set([slot.name,...alternatives.map(a=>a.name),...(x.variantDrafts||[]).map(d=>d.name),x.name])];
+  let h=`<details class="workout-exercise" ${alternatives.length||x.name!==slot.name?'open':''}><summary>Choose exercise · ${esc(slot.name)} in plan</summary><p class="hint">Choose one version for this day. Each version has its own weight and repetition history. Switching back keeps today's entered sets.</p>`;
+  names.forEach((name,j)=>{
+    const previous=lastExerciseResult(name,date),alternative=alternatives.find(a=>a.name===name);
+    h+=`<div class="card"><b class="plan-name">${esc(name)}</b><div class="sub">${name===slot.name?'Planned exercise':alternative?'Used instead on '+short(alternative.date):'Alternative for this day'}${name===x.name?' · Selected':''}</div>${previous?`<p class="hint">Last performed ${short(previous.date)}<br>${esc(completedSetsText(previous.sets))}</p>`:'<p class="hint">No previous completed sets.</p>'}<button class="btn s" data-a="choose-variant" data-ex="${index}" data-name="${esc(name)}" ${name===x.name?'disabled':''}>${name===x.name?'Selected':'Use this exercise'}</button></div>`;
+  });
+  h+=`<form class="replace-exercise-form" data-ex="${index}"><label for="replace-name-${index}">Use another exercise</label><input class="plan-input" id="replace-name-${index}" name="replacement" maxlength="120" required placeholder="e.g. Barbell bench press"><button class="btn s" type="submit">Replace for this day</button></form></details>`;
+  return h;
+}
 function cleanWorkout(value){
   if(!value||typeof value!=='object'||Array.isArray(value))return null;
   const numberText=(v,integer=false)=>{
@@ -354,14 +399,18 @@ function cleanWorkout(value){
     const text=String(v).replace(',','.').trim(),n=Number(text);
     return text!==''&&Number.isFinite(n)&&n>=0&&(!integer||Number.isInteger(n))?text:'';
   };
+  const cleanExercise=x=>({name:x.name,notes:typeof x.notes==='string'?x.notes:'',
+    ...(typeof x.previousDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.previousDate)?{previousDate:x.previousDate}:{}),
+    sets:Array.isArray(x.sets)?x.sets.map(row=>({weight:numberText(row&&row.weight),reps:numberText(row&&row.reps,true),done:!!row&&row.done===true})):[blankSet()]});
   return {
     planName:typeof value.planName==='string'?value.planName:'',
     ...(typeof value.planId==='string'?{planId:value.planId}:{}),
     ...(typeof value.previousDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value.previousDate)?{previousDate:value.previousDate}:{}),
     exercises:Array.isArray(value.exercises)?value.exercises.filter(x=>x&&typeof x.name==='string').map(x=>({
-      name:x.name,notes:typeof x.notes==='string'?x.notes:'',
-      ...(typeof x.previousDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.previousDate)?{previousDate:x.previousDate}:{}),
-      sets:Array.isArray(x.sets)?x.sets.map(row=>({weight:numberText(row&&row.weight),reps:numberText(row&&row.reps,true),done:!!row&&row.done===true})):[blankSet()]
+      ...cleanExercise(x),
+      ...(typeof x.originalName==='string'&&x.originalName?{originalName:x.originalName}:{}),
+      ...(Number.isInteger(x.slotOccurrence)&&x.slotOccurrence>=0?{slotOccurrence:x.slotOccurrence}:{}),
+      ...(Array.isArray(x.variantDrafts)?{variantDrafts:x.variantDrafts.filter(d=>d&&typeof d.name==='string').map(cleanExercise)}:{})
     })):[]
   };
 }
@@ -374,6 +423,7 @@ function workoutView(d){
   if(w.planName)h+=`<p class="plan-name"><b>${esc(w.planName)}</b></p>`;
   if(w.previousDate)h+=`<p class="hint">Sets prefilled from ${short(w.previousDate)}. Adjust them to what you do today. Exercise notes start empty.</p>`;
   w.exercises.forEach((x,i)=>{
+    h+=exerciseChoiceView(w,i,cur);
     h+=`<section class="workout-exercise"><h3>${esc(x.name)}</h3>${x.previousDate?`<p class="hint">Completed sets from ${short(x.previousDate)}. Adjust for today.</p>`:''}<div class="sub">${x.sets.filter(row=>row.done===true).length}/${x.sets.length} sets completed</div><div class="set-row set-head" aria-hidden="true"><span>Set</span><span>Weight (kg)</span><span>Reps</span><span></span></div>`;
     x.sets.forEach((row,j)=>{
       h+=`<div class="set-row ${row.done?'completed':''}"><label class="set-check" for="set-done-${i}-${j}"><input id="set-done-${i}-${j}" type="checkbox" data-workout="done" data-ex="${i}" data-set="${j}" aria-label="Mark ${esc(x.name)} set ${j+1} as completed" ${row.done?'checked':''}><span>${j+1}</span></label><input type="number" min="0" step="any" inputmode="decimal" data-workout="weight" data-ex="${i}" data-set="${j}" aria-label="${esc(x.name)} set ${j+1} weight in kg" placeholder="kg" value="${esc(row.weight)}"><input type="number" min="0" step="1" inputmode="numeric" data-workout="reps" data-ex="${i}" data-set="${j}" aria-label="${esc(x.name)} set ${j+1} repetitions" placeholder="reps" value="${esc(row.reps)}"><button class="remove-set" data-a="remove-set" data-ex="${i}" data-set="${j}" aria-label="Remove set ${j+1} from ${esc(x.name)}">×</button></div>`;
@@ -507,6 +557,11 @@ function restore(text){
 
 /* ---------- events ---------- */
 document.addEventListener('submit',e=>{
+  if(e.target.classList.contains('replace-exercise-form')){
+    e.preventDefault();
+    if(switchDayExercise(cur,Number(e.target.dataset.ex),e.target.elements.replacement.value)){save();renderWorkout();toast('Exercise replaced for this day')}
+    return;
+  }
   if(e.target.id==='day-exercise-form'){
     e.preventDefault();
     if(addDayExercise(cur,$('day-exercise-name').value)){save();renderWorkout();toast('Exercise added for this day')}
@@ -591,6 +646,10 @@ document.addEventListener('click',async e=>{
   if(dd){cur=dd.dataset.d;tab='day';render();toTop();return}
   const a=e.target.closest('[data-a]');if(!a)return;
   const act=a.dataset.a;
+  if(act==='choose-variant'){
+    if(switchDayExercise(cur,Number(a.dataset.ex),a.dataset.name)){save();renderWorkout();toast('Exercise selected for this day')}
+    return;
+  }
   if(act==='open-steps'){tab='steps';render();toTop();return}
   if(act==='back-day'){cur=today();tab='day';render();toTop();return}
   if(act==='review-steps'){stepsImportText=$('steps-text').value;stepsImportError='';render();return}
