@@ -151,3 +151,94 @@ assert.ok(orderedHtml.indexOf('Replace exercise 1 in this position')<orderedHtml
 assert.equal((orderedHtml.match(/replace-exercise-form/g)||[]).length,3);
 assert.match(orderedHtml,/Add extra exercise at the end/);
 console.log('PASS: replacing first exercise preserves position, workout length, neighboring sets and numbered rendering.');
+
+
+// New diary entries add to manual values. Historical snapshots stand on their own.
+const storage = new Map();
+Object.assign(context.localStorage, {
+  getItem:k=>storage.get(k)??null,
+  setItem:(k,v)=>storage.set(k,v),
+  removeItem:k=>storage.delete(k)
+});
+context.confirm=()=>true;
+context.setTimeout=()=>0;
+context.clearTimeout=()=>{};
+for(const el of elements.values())Object.assign(el.classList,{add(){},remove(){}});
+context.document.getElementById('toast').classList={add(){},remove(){}};
+run("cur=today();db={[cur]:{kcal:'100',p:'5',act:'8',rest:'9',sh:'7'}};plans=[];recipes=[]");
+assert.doesNotMatch(run('dayView()'),/Active calories|Resting calories|Sleep/);
+assert.match(run('dayView()'),/data-a="open-steps"/);
+assert.doesNotMatch(run('report(cur)'),/burned|SLEEP/);
+run("commitRecipes([cleanRecipe({name:'<Pancakes>',yield:'4',ingredients:[{name:'Batter',grams:300,kcal:200,p:10},{name:'Jam',grams:100,kcal:200,p:0}]})]);logMeal(recipes[0],'1,5')");
+assert.equal(run('dailyNutrition(db[cur]).kcal'),400);
+assert.equal(run('dailyNutrition(db[cur]).p'),16.3);
+assert.equal(run('dailyNutrition(db[cur]).f'),undefined);
+assert.match(run('listView()'),/400 kcal/);
+assert.match(run('dayView()'),/&lt;Pancakes&gt;/);
+assert.match(run('report(cur)'),/Calories consumed: 400/);
+run("recipes[0].yield=8;commitRecipes(recipes);save()");
+assert.equal(run('dailyNutrition(db[cur]).kcal'),400);
+assert.equal(run("cleanRecipe({name:'Test',yield:2,kcal:'30,5'}).kcal"),30.5);
+for(const value of ['0','-1','abc','Infinity','1e20'])assert.throws(()=>run('logMeal(recipes[0],'+JSON.stringify(value)+')'));
+run("globalThis.foodCopy=backupJson();db={};recipes=[];restore(foodCopy)");
+assert.equal(run('dailyNutrition(db[cur]).kcal'),400);
+assert.equal(run('recipes[0].ingredients.length'),2);
+assert.equal(run('db[cur].act'),'8');
+assert.equal(run('db[cur].sh'),'7');
+run("restore(JSON.stringify({app:'fitness-tracker',version:4,days:{[cur]:{kcal:'70'}}}))");
+assert.equal(run('recipes.length'),1);
+assert.equal(run('dailyNutrition(db[cur]).kcal'),70);
+run("restore(foodCopy);commitMeals([])");
+assert.equal(run('dailyNutrition(db[cur]).kcal'),100);
+assert.throws(()=>run("parseStepFile('FITSTEPS|'+cur+'|10\\nbad')"));
+run("saveStepBatch(parseStepFile('FITSTEPS|'+cur+'|10\\nFITSTEPS|'+cur+'|14'))");
+assert.equal(run('db[cur].steps'),'14');
+assert.equal(run('mergeSteps([{date:cur,steps:99}]).skipped'),1);
+assert.equal(run('db[cur].steps'),'14');
+assert.equal(run('db[cur].kcal'),'100');
+console.log('PASS: nutrition, servings, snapshots, legacy backups, hidden fields, batch imports and manual step priority.');
+
+(async()=>{
+  const worker=(await import('./worker.mjs')).default;
+  const keys=new Map();
+  const env={
+    APP_TOKEN:'a'.repeat(64),STEPS_TOKEN:'b'.repeat(64),APP_ORIGIN:'https://test.example',
+    STEPS:{put:async(k,v,opts)=>keys.set(k,{name:k,...opts}),list:async()=>({keys:[...keys.values()]})},
+    AI:{run:async(model,input)=>{
+      assert.equal(input.messages[1].content,'2 naleśniki z dżemem');
+      return {response:{food:true,kcal:420,p:10,c:68,f:12,assumption:'2 sztuki'}};
+    }}
+  };
+  const url='https://fitness.test.workers.dev';
+  const post=(route,body,token=env.STEPS_TOKEN)=>worker.fetch(new Request(url+route,{method:'POST',
+    headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)}),env);
+  const date=run('addDays(cur,-1)');
+  assert.equal((await post('/steps',{date,steps:14},env.APP_TOKEN)).status,401);
+  assert.equal((await post('/steps',{date,steps:-10})).status,400);
+  assert.equal((await post('/steps',{date,steps:1234})).status,200);
+  assert.equal((await post('/estimate',{description:'bad'})).status,401);
+  assert.equal((await worker.fetch(new Request(url+'/steps',{headers:{Origin:'https://other.example'}}),env)).status,403);
+  context.AbortController=AbortController;
+  context.fetch=async(path,opts)=>{
+    const req=new Request(path,{...opts,headers:{...opts.headers,Origin:env.APP_ORIGIN}});
+    if(path.endsWith('/estimate'))assert.deepEqual(JSON.parse(await req.clone().text()),{description:'2 naleśniki z dżemem'});
+    return worker.fetch(req,env);
+  };
+  context.cfg={url,token:env.APP_TOKEN};
+  await run('pullSteps(cfg)');
+  assert.equal(run('db[addDays(cur,-1)].steps'),'1234');
+  await post('/steps',{date,steps:1400});
+  await run('pullSteps()');
+  assert.equal(run('db[addDays(cur,-1)].steps'),'1400');
+  assert.equal(keys.size,1);
+  assert.ok(!run('backupJson()').includes(env.APP_TOKEN));
+  const fields={kcal:{value:''},p:{value:''},c:{value:''},f:{value:''}};
+  const el=context.document.getElementById;
+  Object.assign(el('quick-form'),{isConnected:true,elements:{namedItem:k=>fields[k]},dataset:{}});
+  el('food-name').value='2 naleśniki z dżemem';
+  await run('estimateMeal({})');
+  assert.equal(fields.kcal.value,420);
+  assert.equal(run('dailyNutrition(db[cur]).kcal'),100);
+  assert.equal(el('quick-form').dataset.estimated,'yes');
+  console.log('PASS: authenticated Worker, steps on resume, secret exclusion, AI preview without auto-save (mock AI and KV).');
+})().catch(err=>{console.error(err);process.exitCode=1});
