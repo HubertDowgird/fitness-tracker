@@ -187,6 +187,23 @@ button:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-
   .history{padding-block:11px}
   .day-head~.btn{padding-block:13px}
 }
+.ai-tools{margin-bottom:16px}
+.ai-tools .food-actions{grid-template-columns:1fr 1.65fr}
+#photo-review:not([hidden]){display:flex;align-items:center;gap:12px;margin:12px 0}
+#meal-thumb{width:96px;height:80px;border-radius:12px;object-fit:contain;background:var(--field)}
+#ai-result:not(:empty),#ai-check{background:#f2efff;color:#49368c;padding:12px;border-radius:12px;overflow-wrap:anywhere}
+.ai-part{padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
+.part-line{display:flex;gap:10px;justify-content:space-between;align-items:center;overflow-wrap:anywhere}
+.part-line label{flex:none}.part-line input{width:80px;text-align:right;font-size:16px;padding:10px;margin:0}
+.part-line [data-energy]{font-size:13px;font-weight:600;margin-top:6px;color:#076c5f}
+.ai-part .plan-input,.barcode input{font-size:16px}
+.ai-part [data-warning]{color:#894700}
+.ai-part summary,.barcode summary{padding:12px 0;cursor:pointer;color:var(--acc)}
+.ai-part .food-action{font-size:14px}
+.barcode{margin-bottom:8px}.barcode small{display:block;color:var(--mut);margin:6px 0}
+.save-portions{display:flex;align-items:center;gap:10px;font-size:14px;margin:6px 0 14px}
+.save-portions input{flex-shrink:0;width:20px;height:20px;accent-color:var(--acc)}
+#quick-form input[readonly]{background:#e8f7f2;color:#176859}
 </style>
 </head>
 <body>
@@ -415,6 +432,7 @@ function ingredientView(item={}){
 }
 function recipeEditor(item){
   if(item?.product||foodMode==='product')return `<form id="product-form" class="card">
+   ${syncConfig()?barcodeControls():''}
    <label>Product name<input class="plan-input" name="name" required maxlength="180" value="${esc(item?.name||'')}"></label>
    <p class="hint">Enter the label values per 100 g.</p><div class="food-grid">${foodInputs(item)}</div>
    <button class="btn" type="submit">Save product</button></form>`;
@@ -453,7 +471,7 @@ function recipeList(){
 function quickFood(item){
   return `<form id="quick-form" class="card">
    <label>What did you eat?<input class="plan-input" name="name" id="food-name" required maxlength="180" placeholder="e.g. 2 pancakes with jam" value="${esc(item?.name||'')}"></label>
-   ${item?'':syncConfig()?'<button type="button" class="btn s" data-a="estimate-meal">Estimate with AI</button><p class="hint" id="ai-result" role="status">Only this description goes to Cloudflare AI. Review the estimate and portion before saving.</p>':'<p class="hint">For AI estimates, connect your Worker in Backup → Connect steps &amp; meal AI. You can enter values below anytime.</p>'}
+   ${item?'':syncConfig()?estimatorControls():'<p class="hint">Connect your Worker in Backup for AI estimates.</p>'}
    <label>Time (optional)<input type="time" class="plan-input" name="time" value="${item?.time??(!item&&cur===today()?new Date().toTimeString().slice(0,5):'')}"></label>
    <p class="sub" id="food-basis">${item?.estimated?'AI estimate · ':''}Values for ${item?item.yield+' serving(s)':'the whole amount described'}</p>
    <div class="food-grid">${foodInputs(item)}</div>
@@ -461,30 +479,260 @@ function quickFood(item){
    <button class="btn" type="submit">${item?'Save changes':'Add to day'}</button>
    ${item?'<button type="button" class="btn s" data-a="delete-meal">Remove from day</button>':''}</form>`;
 }
+/* Portion hints stay on the device. Match whole names, never fuzzy matches. */
+const portionKey='fit.portions.v1';
+function cleanPortions(list){
+  if(!Array.isArray(list))throw Error('Invalid portions');
+  return list.slice(-150).map(x=>({name:foodName(x.name),grams:quantity(x.grams,0.1)}));
+}
+let portions=[];
+try{portions=cleanPortions(JSON.parse(localStorage.getItem(portionKey)||'[]'))}catch{}
+const sameFoodName=(a,b)=>a.trim().toLowerCase().replace(/\s+/g,' ')===b.trim().toLowerCase().replace(/\s+/g,' ');
+function rememberPortions(rows){
+  const next=portions.filter(x=>!rows.some(r=>sameFoodName(r.name,x.name)));
+  for(const r of rows)if(!next.some(x=>sameFoodName(r.name,x.name)))next.push({name:r.name,grams:r.grams});
+  const cleaned=cleanPortions(next);
+  localStorage.setItem(portionKey,JSON.stringify(cleaned));portions=cleaned;
+}
+function estimateRow(input,description,photo){
+  const name=foodName(input.name);
+  const local=recipes.filter(x=>x.product&&sameFoodName(x.name,name));
+  const saved=portions.find(x=>sameFoodName(x.name,name));
+  // Do not change a counted or weighed portion, or a size inferred from the image.
+  const reuse=saved&&input.assumed===true&&!photo&&!/\d/.test(description);
+  const product=local.length===1?local[0]:null;
+  return {name,grams:quantity(reuse?saved.grams:input.grams,0.1),...nutritionOf(product||input),
+    source:product?'My product':'AI estimate',usual:saved?.grams,reused:!!reuse};
+}
+function macroCheck(x){
+  if(!nutrients.every(k=>Number.isFinite(x[k])))return null;
+  const energy=rounded(4*x.p+4*x.c+9*x.f);
+  return {energy,differs:Math.abs(energy-x.kcal)>Math.max(10,0.12*x.kcal)};
+}
+function ingredientNumbers(row){
+  const r={name:foodName(row.name),grams:quantity(row.grams,0.1),...nutritionOf(row)};
+  if(r.grams>10000||r.kcal>950||(r.p||0)+(r.c||0)+(r.f||0)>105)throw Error('Check grams and values per 100 g.');
+  return r;
+}
+function libraryPortion(text){
+  // If the user gave an exact product and weight, no inference is necessary.
+  const match=text.match(/^(\d+(?:[,.]\d+)?)\s*(kg|g)\s+(.+)$/i)||text.match(/^(.+?)\s+(\d+(?:[,.]\d+)?)\s*(kg|g)$/i);
+  if(!match)return;
+  const [amount,unit,name]=/^(?:kg|g)$/i.test(match[2])?match.slice(1):[match[2],match[3],match[1]];
+  const found=recipes.filter(r=>r.product&&sameFoodName(r.name,name));
+  if(found.length!==1)return;
+  return estimateRow({...found[0],grams:quantity(amount,0.001)*(unit.toLowerCase()==='kg'?1000:1)},text,false);
+}
+function estimatorControls(){
+  return `<div class="ai-tools">
+    <input type="file" id="food-photo" accept="image/*" hidden>
+    <div class="dn food-actions"><button type="button" data-a="pick-photo">+ Photo</button>
+    <button type="button" data-a="estimate-meal">Estimate with AI</button></div>
+    <div id="photo-review" hidden><img alt="Selected meal" id="meal-thumb"><button type="button" class="food-action" data-a="remove-photo">Remove photo</button></div>
+    <p class="sub">Estimate sends the description and selected photo to Cloudflare. Photos are not saved.</p>
+    <p id="ai-result" class="sub" role="status"></p><div id="ai-review" hidden>
+      <p class="sub">Check portions below. The totals use these amounts.</p><div id="ai-parts"></div>
+      <button type="button" class="food-action" data-a="part-add">+ Add ingredient</button>
+      <label class="save-portions"><input type="checkbox" id="remember-grams"> Remember these portions on this device</label>
+      <div id="ai-check" class="sub" role="status"></div>
+      <button type="button" class="food-action" data-a="part-manual">Switch to manual totals</button>
+    </div></div>`;
+}
+function barcodeControls(){
+  return `<details class="barcode"><summary>Look up barcode</summary>
+    <div class="food-line"><label>Barcode<input class="plan-input" inputmode="numeric" maxlength="14" data-code></label>
+    <button type="button" class="food-action" data-a="lookup-code">Look up</button></div>
+    <small>Only the code goes to <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts</a> (ODbL). Check the package.</small>
+    <div class="sub" data-found role="status"></div></details>`;
+}
+function partView(r,i){
+  return `<section class="ai-part" data-part="${i}">
+    <div class="part-line"><div><b data-title>${esc(r.name)}</b><div class="sub" data-origin>${esc(r.source)}${r.reused?' · usual portion':''}</div></div>
+    <label><input class="plan-input" aria-label="Grams · ${esc(r.name)}" data-n="grams" inputmode="decimal" value="${esc(r.grams)}"> g</label></div>
+    <div class="part-line"><span data-energy></span>${r.usual?`<button type="button" class="food-action" data-a="part-usual" ${Number(r.grams)===r.usual?'hidden':''}>Use ${r.usual} g</button>`:''}</div>
+    <div class="sub" data-warning></div>
+    <details ${r.name?'':'open'}><summary>Edit ingredient · per 100 g</summary>
+      <label>Ingredient<input class="plan-input" data-n="name" maxlength="120" value="${esc(r.name)}"></label>
+      ${recipes.some(x=>x.product)?`<label>My products<select class="plan-input" data-source><option value="">Choose product…</option>${recipes.map((x,j)=>x.product?`<option value="${j}">${esc(x.name)}</option>`:'').join('')}</select></label>`:''}
+      ${barcodeControls()}
+      <div class="food-grid">${nutrients.map((k,j)=>`<label>${foodLabels[j]}<input class="plan-input" data-n="${k}" inputmode="decimal" value="${esc(r[k]??'')}"></label>`).join('')}</div>
+      <button type="button" class="food-action" data-a="part-macro">Use kcal from macros</button>
+      <button type="button" class="food-action" data-a="part-remove">Remove</button>
+    </details></section>`;
+}
+function totalFields(form,values,locked){
+  for(const k of nutrients){
+    const field=form.elements.namedItem(k);
+    field.value=values?.[k]==null?'':rounded(values[k]);field.readOnly=locked;
+  }
+}
+function refreshParts(form){
+  const rows=form.parts;
+  const clean=[];
+  for(const box of $('ai-parts').children){
+    const row=rows[box.dataset.part],note=box.querySelector('[data-warning]');
+    const usual=box.querySelector('[data-a="part-usual"]');
+    if(usual)usual.hidden=!row.usual||Number(row.grams)===row.usual;
+    box.querySelector('[data-title]').textContent=row.name||'New ingredient';
+    try{
+      const item=ingredientNumbers(row),check=macroCheck(item);
+      clean.push(item);
+      box.querySelector('[data-energy]').textContent=portionInfo({...item,yield:100},item.grams);
+      note.textContent=check?.differs?'Check kcal per 100 g. Macros suggest about '+check.energy+' kcal.':'';
+    }catch{
+      box.querySelector('[data-energy]').textContent='';
+      note.textContent='Check the name, grams and nutrition per 100 g.';
+    }
+  }
+  const ok=clean.length&&clean.length===rows.length;
+  const totals=ok?ingredientTotals(clean):null;
+  totalFields(form,totals,true);
+  const check=totals&&macroCheck(totals);
+  $('ai-check').textContent=!ok?'Complete each ingredient before saving.':!check?'Some macros are missing. Unknown totals are left blank.':
+    (check.differs?'Check energy. ':'')+rounded(totals.kcal)+' kcal total · about '+check.energy+' kcal from macros. Fibre and rounding can change this.';
+  form.querySelector('[type="submit"]').disabled=!ok;
+  return ok;
+}
+function drawParts(form){
+  $('ai-review').hidden=false;
+  $('ai-parts').innerHTML=form.parts.map(partView).join('');
+  const amount=form.elements.namedItem('amount');
+  amount.value='1';amount.parentElement.hidden=true;
+  $('food-basis').textContent='Entire meal · calculated from ingredients';
+  refreshParts(form);
+}
+function manualTotals(form,reset=false){
+  if(!form.parts)return;
+  delete form.parts;
+  $('ai-review').hidden=true;$('ai-parts').innerHTML='';
+  for(const k of nutrients){
+    const field=form.elements.namedItem(k);field.readOnly=false;if(reset)field.value='';
+  }
+  if(reset)delete form.dataset.estimated;
+  form.querySelector('[type="submit"]').disabled=false;
+  form.elements.namedItem('amount').parentElement.hidden=false;
+  $('food-basis').textContent='Values for the whole amount described';
+  $('ai-result').textContent=reset?'Estimate again for the new photo or description.':'Adjust the totals before saving.';
+}
+function useProduct(form,box,product,source){
+  if(box){
+    const row=form.parts[box.dataset.part];
+    form.parts[box.dataset.part]={...nutritionOf(product),name:foodName(product.name),grams:row.grams,source};
+    drawParts(form);
+  }else{
+    form.elements.namedItem('name').value=product.name;
+    totalFields(form,product,false);
+  }
+}
+async function estimateRequest(path,payload,ms){
+  const cfg=syncConfig();
+  if(!cfg)throw Error('Connect your Worker in Backup.');
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),ms);
+  try{
+    const response=await fetch(cfg.url+path,{method:'POST',headers:{Authorization:'Bearer '+cfg.token,'Content-Type':'application/json'},
+      body:JSON.stringify(payload),credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal});
+    if(!response.ok)throw Error(String(response.status));
+    return await response.json();
+  }finally{clearTimeout(timer)}
+}
+async function findBarcode(button){
+  const panel=button.closest('.barcode'),input=panel.querySelector('[data-code]'),out=panel.querySelector('[data-found]');
+  const code=input.value.trim(),box=panel.closest('[data-part]'),form=button.form;
+  if(!/^(?:\d{8}|\d{12,14})$/.test(code)){out.textContent='Enter an 8, 12, 13 or 14 digit code.';return}
+  button.disabled=true;out.textContent='Looking up product…';
+  try{
+    const item=await estimateRequest('/product',{code},12000);
+    if(!panel.isConnected||input.value.trim()!==code)return;
+    const label=foodName(item.name)+' · '+portionInfo({...nutritionOf(item),yield:100},100)+' / 100 g';
+    out.textContent=label;
+    if(confirm(label+'\nUse these values from Open Food Facts?')){
+      useProduct(form,box,item,'Open Food Facts');
+    }
+  }catch(e){out.textContent=e.message==='404'?'No product with calories found. Enter the label values.':'Lookup failed. Check your connection or enter the label values.'}
+  finally{button.disabled=false}
+}
+async function resizePhoto(file){
+  if(!file||file.size>25*1024*1024||!/^image\/(jpeg|png|webp|heic|heif|avif)$/i.test(file.type))throw Error();
+  const url=URL.createObjectURL(file),img=new Image();
+  try{
+    img.src=url;await img.decode();
+    const scale=Math.min(1,896/Math.max(img.naturalWidth,img.naturalHeight));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+    canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+    canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+    const jpeg=canvas.toDataURL('image/jpeg',0.8);
+    if(!jpeg.startsWith('data:image/jpeg;base64,')||jpeg.length>940000)throw Error();
+    return jpeg;
+  }finally{URL.revokeObjectURL(url)}
+}
+async function choosePhoto(input){
+  const file=input.files[0];if(!file)return;
+  const form=input.form,button=form.querySelector('[data-a="estimate-meal"]'),status=$('ai-result');
+  input.value='';button.disabled=true;
+  const choice=++form.photoVersion;
+  status.textContent='Preparing photo on this device…';
+  try{
+    const jpeg=await resizePhoto(file);
+    if(!form.isConnected||choice!==form.photoVersion)return;
+    manualTotals(form,true);form.photo=jpeg;
+    $('meal-thumb').src=jpeg;$('photo-review').hidden=false;
+    status.textContent='Photo ready. Add a description or portion size if you know it.';
+  }catch{status.textContent='Could not open this photo. Try a smaller JPEG or PNG.'}
+  finally{if(choice===form.photoVersion)button.disabled=false}
+}
+function partAction(act,button){
+  const form=button.form,box=button.closest('[data-part]'),rows=form.parts;
+  const index=Number(box?.dataset.part),r=rows?.[index];
+  switch(act){
+    case 'pick-photo':$('food-photo').click();return;
+    case 'remove-photo':
+      form.photoVersion++;delete form.photo;
+      $('meal-thumb').removeAttribute('src');$('photo-review').hidden=true;
+      form.querySelector('[data-a="estimate-meal"]').disabled=false;
+      $('ai-result').textContent='';manualTotals(form,true);return;
+    case 'part-manual':manualTotals(form);return;
+    case 'part-add':
+      if(rows.length>=20)throw Error('Up to 20 ingredients per meal.');
+      rows.push({name:'',grams:100,source:'Manual'});break;
+    case 'part-usual':r.grams=r.usual;r.reused=true;break;
+    case 'part-remove':rows.splice(index,1);if(!rows.length){manualTotals(form,true);return}break;
+    case 'part-macro':{
+      const check=macroCheck(nutritionOf({...r,kcal:0}));
+      if(!check)throw Error('Enter protein, carbs and fat first.');
+      r.kcal=check.energy;r.source='From macros';break;
+    }
+  }
+  drawParts(form);
+  if(act==='part-add')$('ai-parts').lastElementChild.querySelector('[data-n="name"]').focus();
+}
 async function estimateMeal(button){
-  const form=$('quick-form'),cfg=syncConfig(),status=$('ai-result');
-  if(!cfg||!form||button.disabled)return;
-  const description=$('food-name').value.trim();
-  if(!description){$('food-name').focus();status.textContent='Describe the meal and quantity first.';return}
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
+  const form=$('quick-form'),status=$('ai-result'),name=$('food-name');
+  if(!syncConfig()||!form||button.disabled)return;
+  const description=name.value.trim(),image=form.photo;
+  if(!description&&!image){name.focus();status.textContent='Describe the meal or add a photo first.';return}
   const fields=nutrients.map(k=>form.elements.namedItem(k)),before=fields.map(f=>f.value);
+  const oldParts=JSON.stringify(form.parts);
   button.disabled=true;button.textContent='Estimating…';status.textContent='Checking portions and nutrition…';
   try{
-    const response=await fetch(cfg.url+'/estimate',{method:'POST',headers:{Authorization:'Bearer '+cfg.token,'Content-Type':'application/json'},
-      body:JSON.stringify({description}),credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal});
-    if(!response.ok)throw Error();
-    const data=await response.json();
-    if(!nutrients.every(k=>Number.isFinite(data[k])&&data[k]>=0&&data[k]<=1000000))throw Error();
-    if(!form.isConnected||$('food-name').value.trim()!==description||fields.some((f,i)=>f.value!==before[i])){
+    const exact=!image&&libraryPortion(description);
+    const data=exact?null:await estimateRequest('/estimate',{description,...(image?{image}:{})},60000);
+    if(!form.isConnected||name.value.trim()!==description||image!==form.photo||JSON.stringify(form.parts)!==oldParts||fields.some((f,i)=>f.value!==before[i])){
       status.textContent='Meal changed. Request a fresh estimate.';return;
     }
-    fields.forEach((f,i)=>f.value=rounded(data[nutrients[i]]));
-    form.dataset.estimated='yes';
-    status.textContent='Estimate · '+String(data.assumption||'Typical serving size')+' · Check and adjust before adding.';
-    $('food-basis').textContent='AI estimate for the entire description';
-  }catch{status.textContent='No estimate available. Try a more specific description or enter nutrition manually.'}
-  finally{clearTimeout(timer);button.disabled=false;button.textContent='Estimate with AI'}
+    const rows=exact?[exact]:data.ingredients.map(x=>estimateRow(x,description,!!image));
+    if(!rows.length||rows.length>12)throw Error();
+    rows.forEach(ingredientNumbers);
+    if(!description)name.value=foodName(data.title);
+    form.parts=rows;
+    if(exact)delete form.dataset.estimated;else form.dataset.estimated='yes';
+    status.textContent=exact?'Exact match in My products.':'Initial AI assumptions · '+String(data.assumption||'Review portions before saving.');
+    drawParts(form);
+  }catch(e){
+    status.textContent=e.message==='429'?'AI limit reached. Enter nutrition manually or try later.':e.message==='422'?'No clear meal found. Add details or try another photo.':'Estimate unavailable. Try again or enter nutrition manually.';
+  }finally{button.disabled=false;button.textContent='Estimate with AI'}
 }
+
 function foodView(){
   const titles={list:'Recipes & products',product:recipeIndex<0?'New product':'Edit product',recipe:recipeIndex<0?'New recipe':'Edit recipe',quick:'Quick add',meal:'Edit meal'};
   return `<div class="top"><div><h1>${titles[foodMode]}</h1><div class="sub">${short(cur)}</div></div>
@@ -493,6 +741,7 @@ function foodView(){
 }
 function showFood(mode,i=-1){
   tab='food';foodMode=mode;recipeIndex=i;render();toTop();
+  if(mode==='quick')$('quick-form').photoVersion=0;
   if(mode==='recipe')previewRecipe();
 }
 function backToFoodLog(){
@@ -509,12 +758,16 @@ function submitFood(form){
     if(recipeIndex<0)next.push(recipe);else next[recipeIndex]=recipe;
     commitRecipes(next);showFood('list');toast(recipe.product?'Product saved':'Recipe saved');return;
   }
+  if(form.parts&&!refreshParts(form))throw Error('Check the ingredients first.');
   const fields=Object.fromEntries(new FormData(form));
   if(form.id==='quick-form'){
     const old=foodMode==='meal'?db[cur].meals[recipeIndex]:null;
     const meal=cleanMeal({...identity(old||{}),...fields,yield:old?.yield??1,estimated:old?.estimated||form.dataset.estimated==='yes'});
     if(old){const next=db[cur].meals.slice();next[recipeIndex]=meal;commitMeals(next)}
     else logMeal(meal,meal.amount);
+    if(form.parts&&$('remember-grams').checked){
+      try{rememberPortions(form.parts)}catch{backToFoodLog();toast('Meal saved. Could not remember portions.');return}
+    }
   }else logMeal(recipes[Number(form.dataset.i)],fields.amount);
   backToFoodLog();toast('Meal saved');
 }
@@ -757,7 +1010,7 @@ function syncConfig(){
 function syncSettings(){
   const cfg=syncConfig();
   return `<details class="card" ${cfg||tab==='bk'?'open':''}><summary>Connect steps &amp; meal AI</summary>
-   <p class="hint">Steps sync on open and resume. Manual step totals take priority. AI receives only the meal description when you tap Estimate.</p>
+   <p class="hint">Steps sync on open and resume. Manual step totals take priority. Estimate sends your description and any selected meal photo to Cloudflare AI.</p>
    ${cfg?`<div class="sub">${esc(new URL(cfg.url).host)}</div><button class="btn s" data-a="sync-steps">Sync now</button><button class="btn s" data-a="disconnect-steps">Disconnect</button>`:`<label>HTTPS endpoint<input id="sync-url" type="url" class="plan-input" autocomplete="off" placeholder="https://your-worker.workers.dev"></label>
    <label>App token<input id="sync-token" type="password" class="plan-input" autocomplete="off"></label>
    <button class="btn s" data-a="connect-steps">Connect</button>`}
@@ -1173,6 +1426,7 @@ function backupView(){
    <div class="row"><label>Last backup</label><b>${lb?short(lb):'Never'}</b></div></div>
   ${syncSettings()}
   ${cloudSettings()}
+  ${portions.length?'<button class="btn s" data-a="forget-portions">Forget saved portions ('+portions.length+')</button>':''}
   <button class="btn s" data-a="open-steps">Import steps manually</button>
   <button class="btn" data-a="export">Export backup</button>
   <button class="btn s" data-a="import">Restore from file</button>
@@ -1222,7 +1476,7 @@ async function doCopy(){
 }
 
 /* ---------- backup ---------- */
-const backupJson=()=>JSON.stringify({app:'fitness-tracker',version:6,exported:new Date().toISOString(),days:db,plans,recipes,goals},null,1);
+const backupJson=()=>JSON.stringify({app:'fitness-tracker',version:7,exported:new Date().toISOString(),days:db,plans,recipes,goals,portions},null,1);
 function markBackup(){localStorage.setItem(KB,today());if(tab==='bk')render();toast('Backup exported')}
 
 async function exportBackup(){
@@ -1256,8 +1510,9 @@ function clean(days){
 function restore(text){
   let o;try{o=JSON.parse(text)}catch(e){return toast('This is not a valid backup')}
   if(!o||o.app!=='fitness-tracker'||!o.days||typeof o.days!=='object')return toast('This is not a fitness tracker backup');
-  let days,restoredRecipes,restoredGoals;
+  let days,restoredRecipes,restoredGoals,restoredPortions;
   try{
+    restoredPortions=cleanPortions(o.portions??[]);
     days=clean(o.days);restoredGoals=o.goals===undefined?goals:foodValues(o.goals);restoredRecipes=o.recipes===undefined?recipes:o.recipes.map(cleanRecipe);
   }catch(e){return toast('Invalid meals or recipes. Nothing restored.')}
   const n=Object.keys(days).length;
@@ -1267,17 +1522,22 @@ function restore(text){
   if(!confirm('Replace all data in the app ('+have+' days) with this backup ('+n+' days and '+restoredPlans.length+' training plans, '+restoredRecipes.length+' recipes)? This cannot be undone.'))return;
   const before=[];
   try{
-    for(const [key,data] of [[K,days],[KP,restoredPlans],[KR,restoredRecipes],[KG,restoredGoals],[KF,null]]){
+    for(const [key,data] of [[K,days],[KP,restoredPlans],[KR,restoredRecipes],[KG,restoredGoals],[portionKey,restoredPortions],[KF,null]]){
       const old=localStorage.getItem(key);localStorage.setItem(key,JSON.stringify(data));before.push([key,old]);
     }
   }catch(e){
     for(const [key,old] of before.reverse())old===null?localStorage.removeItem(key):localStorage.setItem(key,old);
     return toast('Could not restore. Check available storage.');
   }
-  foodEpoch++;foodCloud=null;foodStatus='';goals=restoredGoals;stepBatch=[];db=days;plans=restoredPlans;recipes=restoredRecipes;editingPlan=null;cur=today();tab='day';render();toast('Backup restored');
+  foodEpoch++;foodCloud=null;foodStatus='';goals=restoredGoals;portions=restoredPortions;stepBatch=[];db=days;plans=restoredPlans;recipes=restoredRecipes;editingPlan=null;cur=today();tab='day';render();toast('Backup restored');
 }
 
 /* ---------- events ---------- */
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.matches('[data-code]')){
+    e.preventDefault();e.target.closest('.barcode').querySelector('[data-a="lookup-code"]').click();
+  }
+});
 document.addEventListener('submit',e=>{
   if(e.target.id==='goal-form'){
     e.preventDefault();
@@ -1312,6 +1572,10 @@ document.addEventListener('submit',e=>{
   if(persistPlans(next)){editingPlan=null;render();toast(editing?'Training plan updated':'Training plan added')}
 });
 document.addEventListener('change',async e=>{
+  if(e.target.id==='food-photo'){await choosePhoto(e.target);return}
+  if(e.target.matches('[data-source]')&&e.target.value!==''){
+    useProduct(e.target.form,e.target.closest('[data-part]'),recipes[Number(e.target.value)],'My product');return;
+  }
   if(e.target.id==='steps-file'){
     const file=e.target.files[0];if(!file)return;
     stepBatch=[];stepsImportError='';
@@ -1358,9 +1622,14 @@ document.addEventListener('change',async e=>{
 });
 document.addEventListener('input',e=>{
   if(e.target.form?.id==='goal-form'){e.target.form.dataset.dirty='yes';return}
-  if(e.target.id==='food-name'&&$('quick-form')?.dataset.estimated==='yes'&&$('ai-result')){
-    $('ai-result').textContent='Description changed. Check the values or estimate again.';
+  if(e.target.dataset.n&&e.target.form?.parts){
+    const form=e.target.form,box=e.target.closest('[data-part]'),row=form.parts[box.dataset.part],key=e.target.dataset.n;
+    row[key]=e.target.value;
+    if(key!=='grams'){row.source='Manual';if(key==='name')delete row.usual}
+    row.reused=false;box.querySelector('[data-origin]').textContent=row.source;
+    refreshParts(form);return;
   }
+  if(e.target.id==='food-name'&&e.target.form?.parts)manualTotals(e.target.form,true);
   if(tab==='food'&&foodMode==='recipe'){previewRecipe();return}
   if(e.target.id==='steps-text'){stepsImportText=e.target.value;return}
   const field=e.target.dataset&&e.target.dataset.workout;
@@ -1406,6 +1675,13 @@ document.addEventListener('click',async e=>{
     try{await cloudAction(act,a)}catch(err){foodError(err)}return;
   }
   if(act==='connect-steps'||act==='disconnect-steps'||act==='sync-steps'){await handleSync(act);return}
+  if(act==='lookup-code'){await findBarcode(a);return}
+  if(act.startsWith('part-')||act==='pick-photo'||act==='remove-photo'){
+    try{partAction(act,a)}catch(err){foodError(err)}return;
+  }
+  if(act==='forget-portions'){
+    if(confirm('Forget all saved portion sizes on this device?')){localStorage.removeItem(portionKey);portions=[];render()}return;
+  }
   if(act==='estimate-meal'){await estimateMeal(a);return}
   if(tab==='food'||['recipes','quick-food','change-meal'].includes(act)){
     try{foodAction(act,a)}catch(err){foodError(err)}return;

@@ -247,7 +247,10 @@ console.log('PASS: nutrition, servings, snapshots, legacy backups, hidden fields
     STEPS:{put:async(k,v,opts)=>keys.set(k,{name:k,...opts}),list:async()=>({keys:[...keys.values()]})},
     AI:{run:async(model,input)=>{
       assert.equal(input.messages[1].content,'2 naleśniki z dżemem');
-      return {response:{food:true,kcal:420,p:10,c:68,f:12,assumption:'2 sztuki'}};
+      return {response:{food:true,title:'Naleśniki',assumption:'2 sztuki',ingredients:[
+        {name:'Naleśnik',grams:200,assumed:false,kcal:180,p:5,c:27,f:6},
+        {name:'Dżem',grams:30,assumed:true,kcal:200,p:0,c:50,f:0}
+      ]}};
     }}
   };
   const url='https://fitness.test.workers.dev';
@@ -278,9 +281,36 @@ console.log('PASS: nutrition, servings, snapshots, legacy backups, hidden fields
   const el=context.document.getElementById;
   Object.assign(el('quick-form'),{isConnected:true,elements:{namedItem:k=>fields[k]},dataset:{}});
   el('food-name').value='2 naleśniki z dżemem';
+  fields.amount={value:2,parentElement:{}};
+  const submit={};
+  el('quick-form').querySelector=()=>submit;
+  el('ai-parts').children=[0,1].map(part=>({dataset:{part},querySelector:()=>({})}));
   await run('estimateMeal({})');
+  assert.match(el('ai-parts').innerHTML,/Naleśnik/);
+  assert.equal(fields.amount.value,'1');
+  assert.equal(fields.amount.parentElement.hidden,true);
+  assert.equal(submit.disabled,false);
   assert.equal(fields.kcal.value,420);
   assert.equal(run('dailyNutrition(db[cur]).kcal'),100);
   assert.equal(el('quick-form').dataset.estimated,'yes');
+  run("const testedForm=$('quick-form');testedForm.parts[1].grams='15,5';refreshParts(testedForm)");
+  assert.equal(fields.kcal.value,391);
+  assert.equal(fields.c.value,61.8);
+  assert.equal(run("testedForm.parts[1].grams='';refreshParts(testedForm)"),false);
+  assert.equal(submit.disabled,true);
+  assert.equal(run("macroCheck({p:10,c:20,f:5,kcal:400}).energy"),165);
+  assert.equal(run("macroCheck({p:10,c:20,f:5,kcal:400}).differs"),true);
+  assert.equal(run("macroCheck({p:10,f:5,kcal:400})"),null);
+  run("rememberPortions([{name:'Dżem',grams:23}]);recipes=[cleanRecipe({name:'Dżem',product:true,kcal:190,p:1,c:45})];globalThis.testPart={name:'dżem',grams:50,assumed:true,kcal:250,p:1,c:60,f:1}");
+  assert.equal(run("estimateRow(testPart,'dżem',false).grams"),23);
+  assert.equal(run("estimateRow(testPart,'dżem',true).grams"),50);
+  assert.equal(run("estimateRow(testPart,'50 g dżemu',false).grams"),50);
+  assert.equal(run("estimateRow({...testPart,assumed:false},'dwie łyżki',false).grams"),50);
+  assert.equal(run("estimateRow(testPart,'dżem',false).kcal"),190);
+  assert.equal(run("estimateRow(testPart,'dżem',false).f"),undefined);
+  assert.equal(run("libraryPortion('Dżem 0,1 kg').grams"),100);
+  assert.equal(run("libraryPortion('27 g Dżem').grams"),27);
+  assert.equal(run("JSON.parse(backupJson()).portions[0].grams"),23);
+  assert.equal(run("dailyNutrition(db[cur]).kcal"),100);
   console.log('PASS: authenticated Worker, steps on resume, secret exclusion, AI preview without auto-save (mock AI and KV).');
 })().catch(err=>{console.error(err);process.exitCode=1});

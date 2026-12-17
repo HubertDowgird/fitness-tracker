@@ -40,8 +40,21 @@ Dla gotowego produktu lub przepisu podaj `libraryId` i `amount` w gramach lub po
 1. W wybranym dniu wejdź w **Nutrition → Recipes & products → New recipe**. Wpisz nazwę i liczbę porcji całego dania.
 2. Podaj wartości całego przepisu lub użyj **Add ingredient**. Przy każdym składniku podaj gramy oraz dane z etykiety na 100 g. Jeśli brakuje któregoś makroskładnika, aplikacja nie zgaduje jego wartości. Sprawdź wynik na porcję i zapisz przepis.
 3. Na liście przepisów podaj zjedzoną liczbę porcji, np. 1,5, i wybierz **Add to day**. Zmiana przepisu nie zmienia wcześniejszych wpisów. Przycisk **Edit** obok posiłku służy do poprawienia lub usunięcia konkretnego wpisu.
-4. **Quick add / AI** pozwala wpisać posiłek bez tworzenia przepisu. Po podłączeniu usługi wpisz np. „2 cienkie naleśniki, 40 g dżemu, smażone na łyżeczce oleju” i wybierz **Estimate with AI**. Sprawdź założenia, popraw liczby i dopiero wtedy wybierz **Add to day**. Dla całego opisanego posiłku zostaw mnożnik 1. Przybliżenie modelu może odbiegać od rzeczywistej wartości.
+4. W **Quick add / AI** wpisz opis, np. „2 cienkie naleśniki, 40 g dżemu”, lub wybierz **+ Photo**. Możesz połączyć zdjęcie z opisem. Wybierz **Estimate with AI**, popraw składniki i kliknij **Add to day**. Szacunek dotyczy całej porcji. Mnożnik działa tylko przy ręcznym wpisywaniu sum.
 5. Pola **Manual entries** zawierają też stare wpisy dzienne. Ich wartości są dodawane do posiłków. Nie wpisuj ponownie całodziennej sumy, jeśli te produkty są już w dzienniku.
+
+### Jak sprawdzić szacunek
+
+- Zdjęcie wybierasz z telefonu. Możesz je usunąć przed wysyłką. Z samego obrazu trudno określić masę, nadzienie, sos lub tłuszcz użyty do smażenia. Podaj znaną gramaturę i zaznacz, czy produkt był ważony przed czy po gotowaniu.
+- [Llama 4 Scout](https://developers.cloudflare.com/workers-ai/models/llama-4-scout-17b-16e-instruct/) opisuje zdjęcie. [Llama 3.3 70B](https://developers.cloudflare.com/workers-ai/models/llama-3.3-70b-instruct-fp8-fast/) rozpisuje posiłek na składniki. Bez zdjęcia działa tylko model tekstowy. Oba korzystają z jednego [limitu Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/).
+- Sprawdź każdy wiersz. Zmień gramy lub otwórz **Edit ingredient** i popraw dane na 100 g. Możesz dodać brakujący składnik, usunąć zbędny lub wybrać zapisany produkt. Po korekcie liczą się wartości z wierszy. Opis założeń pokazuje pierwotne przypuszczenia modelu.
+- Przy dokładnym dopasowaniu nazwy jednego własnego produktu aplikacja bierze wartości z biblioteki. Podanie jego nazwy i gramatury, np. „150 g Skyr waniliowy”, pozwala pominąć AI. Przepisy rozliczane w porcjach nadal są w **Recipes & products**.
+- **Look up barcode** w edycji składnika i przy tworzeniu produktu pobiera etykietę z [Open Food Facts](https://world.openfoodfacts.org/) na licencji [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Wpisz cyfry kodu, wybierz **Look up** i porównaj wynik z opakowaniem. Zwróć uwagę na różnicę między 100 g a 100 ml. Zatwierdzenie podmienia dane w formularzu.
+- Kontrola porównuje energię z orientacyjną sumą 4 kcal/g białka i węglowodanów oraz 9 kcal/g tłuszczu. [Inne składniki, np. błonnik i poliole](https://eur-lex.europa.eu/legal-content/PL/TXT/?uri=CELEX%3A32011R1169), mogą powodować różnice. Ostrzeżenie pojawia się powyżej 12% i 10 kcal. **Use kcal from macros** zmienia wartość tylko na życzenie. Brakujące makra zostają puste.
+- **Remember these portions on this device** zapamiętuje gramy dopiero po dodaniu do dnia. W kolejnym opisie bez cyfr dla tego samego składnika aplikacja podpowie zapamiętaną porcję, jeśli model oznaczy ilość jako domyślną. Przy zdjęciach lub podanej ilości możesz ją wybrać ręcznie. Ostatnie 150 porcji wchodzi do kopii JSON i pozostaje na telefonie poza synchronizacją D1. Usuń je w **Backup → Forget saved portions**.
+- Do dziennika trafiają nazwa, czas, ilość i wyliczone wartości. Rozpiska służy do sprawdzenia przed zapisem. Późniejsze **Edit** zmienia sumy posiłku.
+
+Przy własnym wdrożeniu wgraj razem `worker.mjs`, `estimate.mjs` i `food-api.mjs`. Oba nowe działania korzystają z dotychczasowego klucza aplikacji. Łączniki Muse oraz token kroków pozostają bez zmian.
 
 ## Opcjonalne połączenie z Cloudflare
 
@@ -85,6 +98,6 @@ Aplikacja pobiera kroki przy otwarciu lub powrocie na ekran. Ponowne przesłanie
 
 ## Co opuszcza telefon
 
-Skrót przesyła wyłącznie datę i sumę kroków. Worker przechowuje je w KV przez 31 dni od zapisu. Na żądanie AI aplikacja wysyła sam opis posiłku do Workers AI. Kod Workera nie odkłada opisów ani odpowiedzi AI w KV. Historia treningów i waga pozostają w telefonie. Włączenie synchronizacji jedzenia przesyła dane żywieniowe do D1. **Disconnect** usuwa lokalną konfigurację, ale osobno wyłącz automatyzację Skrótu. Tokeny nie wchodzą do eksportu. Synchronizacja kroków nie zastępuje kopii zapasowej.
+Skrót przesyła wyłącznie datę i sumę kroków. Worker przechowuje je w KV przez 31 dni od zapisu. Przy szacowaniu wysyłasz do Workers AI opis lub zdjęcie zmniejszone na telefonie do maksymalnie 896 pikseli na dłuższym boku. Możesz wysłać oba razem. Aplikacja nie zapisuje zdjęć w dzienniku, kopii, KV ani D1. Przy wyszukiwaniu produktu Worker przekazuje Open Food Facts wyłącznie kod kreskowy. Historia treningów i waga pozostają w telefonie. Włączenie synchronizacji jedzenia przesyła dane żywieniowe do D1. **Disconnect** usuwa lokalną konfigurację, ale osobno wyłącz automatyzację Skrótu. Tokeny nie wchodzą do eksportu. Synchronizacja kroków nie zastępuje kopii zapasowej.
 
 [Dokumentacja wdrożenia](https://developers.cloudflare.com/workers/get-started/guide/) · [Dane w Workers AI](https://developers.cloudflare.com/workers-ai/platform/data-usage/) · [Automatyzacje Apple](https://support.apple.com/pl-pl/guide/shortcuts/-apd602971e63/ios)
