@@ -3,7 +3,7 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const elements = new Map();
 const context = vm.createContext({
-  console, Date, setTimeout, clearTimeout,
+  console, Date, setTimeout, clearTimeout, crypto: require("node:crypto").webcrypto,
   localStorage: {getItem: () => null, setItem() {}},
   navigator: {},
   document: {

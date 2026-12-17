@@ -2,9 +2,42 @@
 
 Przepisy i dziennik działają lokalnie. Cloudflare jest opcjonalny. Nie potrzebujesz FROG ani własnej domeny. Przed aktualizacją zrób kopię w **Backup → Export backup** i zachowaj dotychczasową ikonę aplikacji.
 
+## Jedzenie i Muse
+
+Dziennik działa lokalnie do czasu włączenia synchronizacji. Jeśli korzystasz już z kroków, zostaw istniejące klucze i łącznik kroków bez zmian.
+
+1. W **Backup → Export backup** zachowaj kopię na telefonie. W **Nutrition & Muse** możesz ustawić cele dzienne i wybrać **Save goals**. Puste pole oznacza brak celu.
+2. Wybierz **Enable food sync**. Po potwierdzeniu telefon łączy historię jedzenia z bazą Cloudflare D1. Poczekaj na **Food synced**. Przesyłane są też ręczne sumy żywieniowe, przepisy, produkty i cele. Waga, treningi i notatki dnia pozostają lokalne.
+3. Rozwiń **Muse meal access → Copy Muse instructions**. Wklej instrukcję do Muse. Poproś o osobny łącznik Fitness Meals. Instrukcja nie zawiera klucza.
+4. Wybierz **Create or replace meal key → Copy meal key**. Zapisz klucz w menedżerze haseł. Wklej go wyłącznie w bezpiecznym polu tokenu Bearer łącznika. Klucz zaczyna się od `meal_`. Nie wysyłaj go w rozmowie. Poprzedni klucz posiłków natychmiast traci ważność. **Revoke meal key** odbiera dostęp. Klucze aplikacji i kroków pozostają bez zmian.
+5. Poproś o sprawdzenie biblioteki i bilansu dzisiejszego dnia bez zapisu. Następnie wyślij opis lub zdjęcie posiłku, sprawdź oszacowanie i potwierdź zapis. Wróć do **Today → Nutrition** albo wybierz **Sync**. Porównaj nazwę, datę, kalorie i makra. Zdjęcie trafia do Muse. API dziennika przyjmuje dane liczbowe i opis tekstowy.
+6. **Recipes & products** pozwala przechowywać produkty z etykietami na 100 g i przepisy z liczbą porcji. Dodanie do dnia zachowuje wartości z tej chwili. Późniejsza zmiana przepisu nie zmienia historii. Ręczne sumy dodają się do listy, więc unikaj dwukrotnego wpisywania posiłku.
+
+Synchronizacja działa przy uruchomieniu, powrocie do aplikacji, odzyskaniu połączenia i po zmianach. Zmiany offline są przechowywane lokalnie. Podczas edycji posiłku odświeżenie czeka na wyjście z formularza. Zmiany różnych wpisów są łączone według identyfikatorów. Usunięcie ma pierwszeństwo, przy równoczesnej edycji tego samego wpisu w aplikacji i Muse pierwszeństwo ma edycja lokalna. **Pause sync** zatrzymuje synchronizację telefonu, ale nie odwołuje klucza Muse. Dane w D1 są przechowywane do usunięcia. Przywracanie pliku zastępuje dane lokalne i wyłącza synchronizację jedzenia. Ponowne połączenie scala wpisy, więc przywrócenie pliku nie cofa zmian w D1.
+
+### API jedzenia
+
+Worker wymaga powiązania D1 o nazwie `FOOD`. Wrangler tworzy bazę przy wdrożeniu, a Worker tworzy tabele przy pierwszym uwierzytelnionym użyciu. Przy ręcznym przenoszeniu konfiguracji zachowaj istniejące powiązania baz. Wysyłaj `Authorization: Bearer <klucz posiłków>`, dla POST także `Content-Type: application/json`.
+
+| Metoda i ścieżka | Zastosowanie |
+|---|---|
+| GET /meals?date=2026-12-17 | Lista posiłków, ręczne sumy, cele, spożycie i pozostałe wartości. Pole incomplete oznacza niepełne makra. |
+| POST /meals | Dodanie, edycja lub usunięcie posiłku. |
+| GET /library | Produkty, przepisy, cele i numer wersji rev. |
+| POST /library | Zmiana produktu lub przepisu. |
+| /food/sync i /food/access | Tylko dla aplikacji z APP_TOKEN. |
+
+Przykładowy wpis z oszacowania
+
+```json
+{"action":"add","date":"2026-12-17","id":"unikalny-id-1","name":"Kanapki","time":"08:15","kcal":410,"p":23,"c":45,"f":15,"estimated":true}
+```
+
+Dla gotowego produktu lub przepisu podaj `libraryId` i `amount` w gramach lub porcjach. W bibliotece produkt ma `product:true` i liczby na 100 g. Przepis ma `yield` porcji i wartości dla całości lub listę `ingredients` z nazwą, gramaturą i wartościami na 100 g. Używaj różnych UUID dla różnych wpisów i tego samego UUID przy ponawianiu. Edycja wymaga `action:"edit"`, identyfikatora, aktualnego `rev` i zmienianych pól. Usunięcie wymaga `action:"delete"`, identyfikatora i `rev`. Dla posiłku zawsze podaj datę. Przy HTTP 409 odśwież stan i sprawdź wpis przed ponowieniem. Kod 401 oznacza brak prawidłowego klucza. Testy lokalne uruchom poleceniami `node test-progress.cjs` i `node test-food.mjs` na Node 24.
+
 ## Posiłki i własne przepisy
 
-1. W wybranym dniu wejdź w **Nutrition → Recipes → New recipe**. Wpisz nazwę i liczbę porcji całego dania.
+1. W wybranym dniu wejdź w **Nutrition → Recipes & products → New recipe**. Wpisz nazwę i liczbę porcji całego dania.
 2. Podaj wartości całego przepisu lub użyj **Add ingredient**. Przy każdym składniku podaj gramy oraz dane z etykiety na 100 g. Jeśli brakuje któregoś makroskładnika, aplikacja nie zgaduje jego wartości. Sprawdź wynik na porcję i zapisz przepis.
 3. Na liście przepisów podaj zjedzoną liczbę porcji, np. 1,5, i wybierz **Add to day**. Zmiana przepisu nie zmienia wcześniejszych wpisów. Przycisk **Edit** obok posiłku służy do poprawienia lub usunięcia konkretnego wpisu.
 4. **Quick add / AI** pozwala wpisać posiłek bez tworzenia przepisu. Po podłączeniu usługi wpisz np. „2 cienkie naleśniki, 40 g dżemu, smażone na łyżeczce oleju” i wybierz **Estimate with AI**. Sprawdź założenia, popraw liczby i dopiero wtedy wybierz **Add to day**. Dla całego opisanego posiłku zostaw mnożnik 1. Przybliżenie modelu może odbiegać od rzeczywistej wartości.
@@ -15,7 +48,7 @@ Przepisy i dziennik działają lokalnie. Cloudflare jest opcjonalny. Nie potrzeb
 Dla jednej osoby można zacząć od planu Free. [Cennik Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) i [limity KV](https://developers.cloudflare.com/kv/platform/pricing/). Po przekroczeniu darmowego limitu usługa może przestać odpowiadać do odnowienia limitu.
 
 1. Załóż konto w [Cloudflare](https://dash.cloudflare.com/). Pobierz aktualne repozytorium i otwórz terminal w folderze z plikiem `wrangler.jsonc`. Potrzebujesz Node.js w aktualnej wersji LTS z npm. Plik konfiguracyjny zakłada adres aplikacji w domenie `https://hubertdowgird.github.io`. Jeśli używasz innego hosta, wpisz jego adres w `APP_ORIGIN` bez ścieżki i ukośnika na końcu.
-2. W terminalu wykonaj kolejno poniższe polecenia. Zaloguj się w przeglądarce i potwierdź utworzenie przestrzeni KV dla `STEPS`. Sprawdź, czy Worker ma też powiązanie Workers AI o nazwie `AI`. Zachowaj identyfikator KV wygenerowany w konfiguracji przy kolejnych wdrożeniach. Do czasu ustawienia obu sekretów usługa odrzuca żądania.
+2. W terminalu wykonaj kolejno poniższe polecenia. Zaloguj się w przeglądarce i potwierdź utworzenie przestrzeni KV dla `STEPS`. Sprawdź, czy Worker ma też powiązanie Workers AI o nazwie `AI` i D1 o nazwie `FOOD`. Zachowaj identyfikator KV wygenerowany w konfiguracji przy kolejnych wdrożeniach. Do czasu ustawienia obu sekretów usługa odrzuca żądania.
 
 ```sh
 npx wrangler@latest login
@@ -52,6 +85,6 @@ Aplikacja pobiera kroki przy otwarciu lub powrocie na ekran. Ponowne przesłanie
 
 ## Co opuszcza telefon
 
-Skrót przesyła wyłącznie datę i sumę kroków. Worker przechowuje je w KV przez 31 dni od zapisu. Na żądanie AI aplikacja wysyła sam opis posiłku do Workers AI. Kod Workera nie odkłada opisów ani odpowiedzi AI w KV. Historia treningów, przepisy i dziennik pozostają w telefonie. **Disconnect** usuwa lokalną konfigurację, ale osobno wyłącz automatyzację Skrótu. Tokeny nie wchodzą do eksportu. Synchronizacja kroków nie zastępuje kopii zapasowej.
+Skrót przesyła wyłącznie datę i sumę kroków. Worker przechowuje je w KV przez 31 dni od zapisu. Na żądanie AI aplikacja wysyła sam opis posiłku do Workers AI. Kod Workera nie odkłada opisów ani odpowiedzi AI w KV. Historia treningów i waga pozostają w telefonie. Włączenie synchronizacji jedzenia przesyła dane żywieniowe do D1. **Disconnect** usuwa lokalną konfigurację, ale osobno wyłącz automatyzację Skrótu. Tokeny nie wchodzą do eksportu. Synchronizacja kroków nie zastępuje kopii zapasowej.
 
 [Dokumentacja wdrożenia](https://developers.cloudflare.com/workers/get-started/guide/) · [Dane w Workers AI](https://developers.cloudflare.com/workers-ai/platform/data-usage/) · [Automatyzacje Apple](https://support.apple.com/pl-pl/guide/shortcuts/-apd602971e63/ios)

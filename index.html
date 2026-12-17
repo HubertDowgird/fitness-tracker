@@ -107,6 +107,14 @@ pre{white-space:pre-wrap;word-break:break-word;font:13px/1.55 ui-monospace,Menlo
 #nutrition .row{gap:4px}#nutrition .row input{width:96px}
 #nutrition summary{color:var(--mut)}
 .step-preview{max-height:34vh;overflow:auto}.step-preview p{font-size:14px}.card details>summary{padding:12px 0;color:var(--mut)}
+.calorie-head,.macros{display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap}
+.calorie-head span,.macros{font-size:13px;color:var(--mut)}
+.macros{margin-top:10px}.macros b{display:block;color:var(--txt);font-size:14px;font-weight:600;margin-top:3px}
+.food-total progress{width:100%;height:7px;appearance:none;border:0;border-radius:6px;overflow:hidden;background:var(--line);accent-color:var(--acc)}
+.food-total progress::-webkit-progress-bar{background:var(--line)}.food-total progress::-webkit-progress-value{background:var(--acc)}
+.food-entry{border-top:1px solid var(--line);padding:11px 0}.food-entry .sub{font-size:13px}
+#goal-form{margin:12px 0}#goal-form .food-grid{margin-top:12px}
+#day-food-status{font-size:13px}.food-action{flex-shrink:0}
 </style>
 </head>
 <body>
@@ -159,6 +167,7 @@ const CARDS=[
 const NUM=['weight','sh','sm','ss','steps','act','rest','kcal','p','c','f'];
 
 function render(){
+  if(foodAgain&&tab!=='food'&&!foodBusy)scheduleFood();
   $('n-day').classList.toggle('on',tab==='day'||tab==='food'||tab==='steps');
   $('n-list').classList.toggle('on',tab==='list');
   $('n-bk').classList.toggle('on',tab==='bk');
@@ -199,10 +208,10 @@ function cleanRecipe(raw){
   const ingredients=(raw.ingredients||[]).map(x=>({name:foodName(x.name),grams:quantity(x.grams,0.001),...nutritionOf(x)}));
   const totals=ingredients.length?ingredientTotals(ingredients):nutritionOf(raw);
   if(Object.values(totals).some(n=>n>1000000))throw Error('Check ingredient quantities.');
-  return {name:foodName(raw.name),yield:quantity(raw.yield,0.001),ingredients,...totals};
+  return {...identity(raw),name:foodName(raw.name),product:raw.product===true,yield:raw.product?100:quantity(raw.yield,0.001),ingredients,...totals};
 }
 function cleanMeal(raw){
-  return {name:foodName(raw.name),yield:quantity(raw.yield,0.001),amount:quantity(raw.amount,0.001),estimated:raw.estimated===true,...nutritionOf(raw)};
+  return {...identity(raw),...(/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(raw.time)?{time:raw.time}:{}),name:foodName(raw.name),yield:quantity(raw.yield,0.001),amount:quantity(raw.amount,0.001),estimated:raw.estimated===true,...nutritionOf(raw)};
 }
 try{recipes=JSON.parse(localStorage.getItem(KR)||'[]').map(cleanRecipe)}catch(e){recipes=[]}
 function dailyNutrition(d){
@@ -223,30 +232,36 @@ function commitMeals(meals){
   const next={...db},day={...db[cur]};
   if(meals.length)day.meals=meals;else delete day.meals;
   if(Object.keys(day).length)next[cur]=day;else delete next[cur];
-  localStorage.setItem(K,JSON.stringify(next));db=next;
+  localStorage.setItem(K,JSON.stringify(next));db=next;scheduleFood();
 }
 function logMeal(item,amount){
-  commitMeals([...(db[cur]?.meals||[]),cleanMeal({...item,amount})]);
+  commitMeals([...(db[cur]?.meals||[]),cleanMeal({...item,id:newId(),source:undefined,amount,time:item.time??(cur===today()?new Date().toTimeString().slice(0,5):'')})]);
 }
 function commitRecipes(next){
-  localStorage.setItem(KR,JSON.stringify(next));recipes=next;
+  localStorage.setItem(KR,JSON.stringify(next));recipes=next;scheduleFood();
 }
 function foodSummary(d){
   const total=dailyNutrition(d),meals=d.meals||[];
-  const missing=meals.some(m=>nutrients.some(k=>m[k]==null));
-  return `<div class="food-total"><strong>${total.kcal??'–'} kcal</strong>
-    <div class="sub">Protein ${total.p??'–'} g · Carbs ${total.c??'–'} g · Fat ${total.f??'–'} g</div>
-    ${missing?'<div class="sub">Some meals have incomplete macros. Only known values are included.</div>':''}</div>`;
+  const incomplete=k=>meals.some(m=>m[k]==null);
+  const target=goals.kcal,used=total.kcal??0;
+  return `<div class="food-total"><div class="calorie-head"><strong>${total.kcal??'–'} kcal</strong>
+    ${target?`<span>${rounded(Math.abs(target-used))} ${used>target?'over':'left'} of ${target}</span>`:''}</div>
+    ${target?`<progress aria-label="Daily calories" value="${Math.min(used,target)}" max="${target}"></progress>`:''}
+    <div class="macros">${nutrients.slice(1).map((k,i)=>`<div>${['Protein','Carbs','Fat'][i]}<b>${total[k]??'–'}${incomplete(k)?'*':''}${goals[k]?' / '+goals[k]:''} g</b></div>`).join('')}</div>
+    ${nutrients.some(incomplete)?'<div class="sub">* Only known values are included.</div>':''}</div>`;
 }
 function foodLog(d){
+  const rows=(d.meals||[]).map((m,i)=>({m,i})).sort((a,b)=>(a.m.time||'99').localeCompare(b.m.time||'99'));
   return `<div id="food-total">${foodSummary(d)}</div>
-  ${(d.meals||[]).map((m,i)=>`<div class="food-line"><div><b>${esc(m.name)}</b>
-    <div class="sub">${m.estimated?'AI estimate · ':''}${m.amount} × ${rounded(m.kcal/m.yield)} kcal</div></div>
+  ${rows.map(({m,i})=>`<div class="food-line food-entry"><div><b>${esc(m.name)}</b>
+    <div class="sub">${[m.time,m.source==='muse'?'Muse':'',m.estimated?'AI estimate':''].filter(Boolean).map(esc).join(' · ')}</div>
+    <div class="sub">${portionInfo(m,m.amount)}</div></div>
     <button class="food-action" data-a="change-meal" data-i="${i}">Edit</button></div>`).join('')}
-  <div class="dn food-actions"><button data-a="recipes">Recipes</button><button data-a="quick-food">Quick add / AI</button></div>`;
+  <div class="dn food-actions"><button data-a="recipes">Recipes &amp; products</button><button data-a="quick-food">Quick add / AI</button></div>
+  ${cloudOn()?`<div class="food-line"><span class="sub" id="day-food-status" role="status">${esc(foodStatus)}</span><button class="food-action" data-a="food-refresh">Sync</button></div>`:''}`;
 }
-function foodInputs(item){
-  return nutrients.map((k,i)=>`<label>${foodLabels[i]}<input class="plan-input" inputmode="decimal" name="${k}" ${i===0?'required':''} value="${esc(item?.[k]??'')}" placeholder="${i===0?'Required':'Optional'}"></label>`).join('');
+function foodInputs(item,optional=false){
+  return nutrients.map((k,i)=>`<label>${foodLabels[i]}<input class="plan-input" inputmode="decimal" name="${k}" ${i===0&&!optional?'required':''} value="${esc(item?.[k]??'')}" placeholder="${i===0&&!optional?'Required':'Optional'}"></label>`).join('');
 }
 function ingredientView(item={}){
   return `<fieldset class="ingredient"><legend>Ingredient</legend>
@@ -256,6 +271,10 @@ function ingredientView(item={}){
     <button type="button" class="food-action" data-a="remove-ingredient">Remove ingredient</button></fieldset>`;
 }
 function recipeEditor(item){
+  if(item?.product||foodMode==='product')return `<form id="product-form" class="card">
+   <label>Product name<input class="plan-input" name="name" required maxlength="180" value="${esc(item?.name||'')}"></label>
+   <p class="hint">Enter the label values per 100 g.</p><div class="food-grid">${foodInputs(item)}</div>
+   <button class="btn" type="submit">Save product</button></form>`;
   return `<form id="recipe-form" class="card">
     <label>Recipe name<input class="plan-input" name="name" required maxlength="180" value="${esc(item?.name||'')}"></label>
     <label>Servings in the full recipe<input class="plan-input" inputmode="decimal" required name="yield" value="${item?.yield??1}"></label>
@@ -279,19 +298,20 @@ function previewRecipe(){
   catch(e){$('portion-preview').textContent='Complete the required fields for a per-serving preview.'}
 }
 function recipeList(){
-  return `<button class="btn" data-a="new-recipe">+ New recipe</button>
-    <p class="hint">Choose a recipe and enter the servings you ate. Use 0.5 for half a serving.</p>
+  return `<div class="dn food-actions"><button data-a="new-recipe">+ New recipe</button><button data-a="new-product">+ New product</button></div>
+    <p class="hint">Enter servings for recipes or grams for products.</p>
     ${recipes.map((r,i)=>`<form class="card food-recipe" data-i="${i}"><h2 class="plan-name">${esc(r.name)}</h2>
-      <div class="sub">Per serving · ${portionInfo(r)}</div>
-      <div class="food-line"><label>Servings <input class="plan-input" name="amount" inputmode="decimal" value="1" required></label>
+      <div class="sub">${r.product?'Per 100 g':'Per serving'} · ${portionInfo(r,r.product?100:1)}</div>
+      <div class="food-line"><label>${r.product?'Grams':'Servings'} <input class="plan-input" name="amount" inputmode="decimal" value="${r.product?100:1}" required></label>
       <button class="btn" type="submit">Add to day</button></div>
-      <div class="food-line"><button type="button" class="food-action" data-a="edit-recipe" data-i="${i}">Edit recipe</button>
+      <div class="food-line"><button type="button" class="food-action" data-a="edit-recipe" data-i="${i}">Edit</button>
       <button type="button" class="food-action" data-a="delete-recipe" data-i="${i}">Delete</button></div></form>`).join('')}`;
 }
 function quickFood(item){
   return `<form id="quick-form" class="card">
    <label>What did you eat?<input class="plan-input" name="name" id="food-name" required maxlength="180" placeholder="e.g. 2 pancakes with jam" value="${esc(item?.name||'')}"></label>
    ${item?'':syncConfig()?'<button type="button" class="btn s" data-a="estimate-meal">Estimate with AI</button><p class="hint" id="ai-result" role="status">Only this description goes to Cloudflare AI. Review the estimate and portion before saving.</p>':'<p class="hint">For AI estimates, connect your Worker in Backup → Connect steps &amp; meal AI. You can enter values below anytime.</p>'}
+   <label>Time (optional)<input type="time" class="plan-input" name="time" value="${item?.time??(!item&&cur===today()?new Date().toTimeString().slice(0,5):'')}"></label>
    <p class="sub" id="food-basis">${item?.estimated?'AI estimate · ':''}Values for ${item?item.yield+' serving(s)':'the whole amount described'}</p>
    <div class="food-grid">${foodInputs(item)}</div>
    <label>${item?'Servings eaten':'Multiplier'}<input class="plan-input" name="amount" inputmode="decimal" value="${item?.amount??1}" required></label>
@@ -323,10 +343,10 @@ async function estimateMeal(button){
   finally{clearTimeout(timer);button.disabled=false;button.textContent='Estimate with AI'}
 }
 function foodView(){
-  const titles={list:'Recipes',recipe:recipeIndex<0?'New recipe':'Edit recipe',quick:'Quick add',meal:'Edit meal'};
+  const titles={list:'Recipes & products',product:recipeIndex<0?'New product':'Edit product',recipe:recipeIndex<0?'New recipe':'Edit recipe',quick:'Quick add',meal:'Edit meal'};
   return `<div class="top"><div><h1>${titles[foodMode]}</h1><div class="sub">${short(cur)}</div></div>
-    <button class="food-action" data-a="${foodMode==='recipe'?'recipes':'food-back'}">${foodMode==='recipe'?'Cancel':'Back to day'}</button></div>
-    ${foodMode==='list'?recipeList():foodMode==='recipe'?recipeEditor(recipes[recipeIndex]):quickFood(foodMode==='meal'?db[cur].meals[recipeIndex]:null)}`;
+    <button class="food-action" data-a="${['recipe','product'].includes(foodMode)?'recipes':'food-back'}">${['recipe','product'].includes(foodMode)?'Cancel':'Back to day'}</button></div>
+    ${foodMode==='list'?recipeList():['recipe','product'].includes(foodMode)?recipeEditor(recipes[recipeIndex]):quickFood(foodMode==='meal'?db[cur].meals[recipeIndex]:null)}`;
 }
 function showFood(mode,i=-1){
   tab='food';foodMode=mode;recipeIndex=i;render();toTop();
@@ -339,15 +359,17 @@ function foodError(e){
   toast(e.name==='QuotaExceededError'?'Storage full. Export a backup.':e.message||'Could not save food.');
 }
 function submitFood(form){
-  if(form.id==='recipe-form'){
-    const next=recipes.slice(),recipe=readRecipe();
+  if(form.id==='recipe-form'||form.id==='product-form'){
+    const next=recipes.slice(),old=recipes[recipeIndex];
+    const recipe=form.id==='recipe-form'?readRecipe():cleanRecipe({...Object.fromEntries(new FormData(form)),product:true});
+    Object.assign(recipe,identity(old||{}),{id:old?.id||newId()});
     if(recipeIndex<0)next.push(recipe);else next[recipeIndex]=recipe;
-    commitRecipes(next);showFood('list');toast('Recipe saved');return;
+    commitRecipes(next);showFood('list');toast(recipe.product?'Product saved':'Recipe saved');return;
   }
   const fields=Object.fromEntries(new FormData(form));
   if(form.id==='quick-form'){
     const old=foodMode==='meal'?db[cur].meals[recipeIndex]:null;
-    const meal=cleanMeal({...fields,yield:old?.yield??1,estimated:old?.estimated||form.dataset.estimated==='yes'});
+    const meal=cleanMeal({...identity(old||{}),...fields,yield:old?.yield??1,estimated:old?.estimated||form.dataset.estimated==='yes'});
     if(old){const next=db[cur].meals.slice();next[recipeIndex]=meal;commitMeals(next)}
     else logMeal(meal,meal.amount);
   }else logMeal(recipes[Number(form.dataset.i)],fields.amount);
@@ -358,14 +380,15 @@ function foodAction(act,a){
   switch(act){
     case 'recipes':showFood('list');break;
     case 'new-recipe':showFood('recipe');break;
-    case 'edit-recipe':showFood('recipe',i);break;
+    case 'new-product':showFood('product');break;
+    case 'edit-recipe':showFood(recipes[i].product?'product':'recipe',i);break;
     case 'quick-food':showFood('quick');break;
     case 'change-meal':showFood('meal',i);break;
     case 'food-back':backToFoodLog();break;
     case 'delete-meal':
       if(confirm('Remove this meal from the day?')){commitMeals(db[cur].meals.filter((_,j)=>j!==recipeIndex));backToFoodLog()}break;
     case 'delete-recipe':
-      if(confirm('Delete this recipe? Logged meals will stay in your diary.')){commitRecipes(recipes.filter((_,j)=>i!==j));showFood('list')}break;
+      if(confirm('Delete this item? Logged meals will stay in your diary.')){commitRecipes(recipes.filter((_,j)=>i!==j));showFood('list')}break;
     case 'add-ingredient':
       $('ingredients').insertAdjacentHTML('beforeend',ingredientView());previewRecipe();
       $('ingredients').lastElementChild.querySelector('input').focus();break;
@@ -375,6 +398,215 @@ function foodAction(act,a){
 
 /* Optional, single-user Worker. Credentials never enter backups. */
 const KS='fit.steps.sync.v1';
+/* Food sync is separately opt-in. Never serialize a whole day for the Worker. */
+const KF='fit.food.cloud.v1',KG='fit.food.goals.v1';
+let goals={},foodCloud=null,foodBusy=false,foodTimer,foodEpoch=0,foodAgain=false,foodStatus='',conflictRetries=0;
+try{goals=foodValues(JSON.parse(localStorage.getItem(KG)||'{}'))}catch{}
+try{foodCloud=JSON.parse(localStorage.getItem(KF)||'null')}catch{}
+function foodValues(d){
+  const values={};
+  for(const key of nutrients)if(d[key]!=null&&d[key]!=='')values[key]=quantity(d[key]);
+  return values;
+}
+function identity(raw){
+  const v={};
+  if(typeof raw.id==='string'&&/^[a-zA-Z0-9_-]{1,96}$/.test(raw.id))v.id=raw.id;
+  if(raw.source==='muse')v.source='muse';
+  return v;
+}
+const newId=()=>crypto.randomUUID();
+function localDoc(bucket){
+  const lib=bucket==='library',d=db[bucket]||{};
+  const items=lib?recipes.map(cleanRecipe):(d.meals||[]).map(cleanMeal);
+  // Deterministic IDs let an older backup and its original installation agree.
+  items.forEach((v,i)=>{
+    if(v.id)return;
+    let h=2166136261;
+    for(const c of JSON.stringify(v))h=Math.imul(h^c.charCodeAt(0),16777619);
+    v.id='legacy-'+i+'-'+(h>>>0).toString(16);
+  });
+  return {items,values:foodValues(lib?goals:d)};
+}
+function putDoc(bucket,doc){
+  if(bucket==='library'){
+    localStorage.setItem(KR,JSON.stringify(doc.items));
+    localStorage.setItem(KG,JSON.stringify(doc.values));
+    recipes=doc.items;goals=doc.values;return;
+  }
+  const day={...db[bucket]},next={...db};
+  for(const k of nutrients)if(doc.values[k]!=null)day[k]=String(doc.values[k]);else delete day[k];
+  if(doc.items.length)day.meals=doc.items;else delete day.meals;
+  if(Object.keys(day).length)next[bucket]=day;else delete next[bucket];
+  localStorage.setItem(K,JSON.stringify(next));db=next;
+}
+const sameFood=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const emptyDoc=()=>({items:[],values:{}});
+function mergeFood(base,local,remote,removed=[]){
+  const byId=d=>new Map(d.items.map(x=>[x.id,x]));
+  const before=byId(base),mine=byId(local),theirs=byId(remote),gone=new Set(removed);
+  const items=[],values={};
+  for(const [id,item] of theirs){
+    if(before.has(id)&&!mine.has(id))continue;
+    const changed=before.has(id)&&!sameFood(mine.get(id),before.get(id));
+    items.push(changed?mine.get(id):item);
+  }
+  for(const [id,item] of mine)if(!theirs.has(id)&&!before.has(id)&&!gone.has(id))items.push(item);
+  for(const k of nutrients){
+    const localEdit=local.values[k]!==base.values[k];
+    const value=localEdit&&(base.values[k]!=null||remote.values[k]==null)?local.values[k]:remote.values[k];
+    if(value!=null)values[k]=value;
+  }
+  return {items,values};
+}
+function cloudOn(){return !!foodCloud&&!foodCloud.paused&&foodCloud.url===syncConfig()?.url}
+function cloudMessage(s){
+  foodStatus=s;
+  for(const id of ['food-status','day-food-status'])if($(id))$(id).textContent=s;
+}
+function persistCloud(next){localStorage.setItem(KF,JSON.stringify(next));foodCloud=next}
+async function foodRequest(path,body,epoch=foodEpoch){
+  const cfg=syncConfig();
+  if(!cfg||!cloudOn()||epoch!==foodEpoch)throw Error('paused');
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+  try{
+    const r=await fetch(cfg.url+path,{method:body?'POST':'GET',credentials:'omit',cache:'no-store',redirect:'error',
+      referrerPolicy:'no-referrer',signal:controller.signal,headers:{Authorization:'Bearer '+cfg.token,...(body?{'Content-Type':'application/json'}:{})},
+      body:body?JSON.stringify(body):undefined});
+    const result=await r.json();
+    if(epoch!==foodEpoch||!cloudOn())throw Error('paused');
+    if(!r.ok)throw Object.assign(Error('Food sync failed'),{status:r.status});
+    return result;
+  }finally{clearTimeout(timer)}
+}
+function scheduleFood(ms=650){
+  if(!cloudOn())return;
+  clearTimeout(foodTimer);
+  cloudMessage('Food changes pending…');
+  foodTimer=setTimeout(syncFood,ms);
+}
+function availableForFood(){
+  return tab!=='food'&&!document.activeElement?.matches?.('#nutrition input,#goal-form input');
+}
+function refreshNutrition(){
+  if(tab==='list')render();
+  if(tab==='day'&&$('food-log')){
+    const day=db[cur]||{};
+    $('food-log').innerHTML=foodLog(day);
+    for(const k of nutrients)if($('i-'+k))$('i-'+k).value=day[k]??'';
+  }
+  if(tab==='bk'&&$('goal-form')&&!$('goal-form').dataset?.dirty)for(const k of nutrients)$('goal-form').elements.namedItem(k).value=goals[k]??'';
+}
+function normalizeDoc(doc){
+  const lib=doc.bucket==='library';
+  if(!lib&&(typeof doc.bucket!=='string'||!/^20\d\d-\d\d-\d\d$/.test(doc.bucket)))throw Error('Invalid day');
+  const items=doc.items.map(lib?cleanRecipe:cleanMeal);
+  if(items.some(x=>!x.id)||!Number.isSafeInteger(doc.rev))throw Error('Invalid entry');
+  return {items,values:foodValues(doc.values)};
+}
+async function syncFood(){
+  if(!cloudOn())return;
+  if(foodBusy){foodAgain=true;return}
+  if(!availableForFood()){foodAgain=true;return}
+  const epoch=foodEpoch;
+  foodBusy=true;foodAgain=false;clearTimeout(foodTimer);cloudMessage('Syncing food…');
+  try{
+    let more;
+    do{
+      const data=await foodRequest('/food/sync?after='+foodCloud.after,null,epoch);
+      if(!availableForFood()){foodAgain=true;return}
+      for(const row of data.docs){
+        const {bucket,rev}=row,prev=foodCloud.docs[bucket],remote=normalizeDoc(row);
+        if(!prev||rev>prev.rev){
+          const local=localDoc(bucket);
+          const merged=mergeFood(prev?.data||emptyDoc(),local,remote,row.removed);
+          putDoc(bucket,merged);
+          foodCloud.docs[bucket]={rev,data:remote};
+        }
+        foodCloud.after=rev;
+      }
+      if(data.docs.length){persistCloud(foodCloud);refreshNutrition()}
+      more=data.more;
+    }while(more);
+    const buckets=new Set(['library',...Object.keys(db).filter(k=>db[k]?.meals?.length||nutrients.some(f=>db[k]?.[f]!=null)),...Object.keys(foodCloud.docs)]);
+    for(const bucket of buckets){
+      if(epoch!==foodEpoch||!availableForFood()){foodAgain=true;return}
+      const prev=foodCloud.docs[bucket],local=localDoc(bucket);
+      if(sameFood(local,prev?.data||emptyDoc()))continue;
+      // Preserve newly assigned legacy IDs even if a response is lost.
+      if((bucket==='library'?recipes:db[bucket]?.meals)?.some(x=>!x.id))putDoc(bucket,local);
+      const ack=await foodRequest('/food/sync',{bucket,rev:prev?.rev||0,...local},epoch);
+      foodCloud.docs[bucket]={rev:ack.rev,data:normalizeDoc(ack)};
+      persistCloud(foodCloud);
+      if(!sameFood(localDoc(bucket),local))foodAgain=true;
+    }
+    conflictRetries=0;
+    cloudMessage('Food synced · '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}));
+  }catch(e){
+    if(epoch!==foodEpoch)return;
+    if(e.status===409&&conflictRetries++<2){foodAgain=true;cloudMessage('Food changed elsewhere. Refreshing…')}
+    else cloudMessage(e.status===401?'Reconnect with your current app token.':e.status===400?'Check your food entries and try again.':'Food sync pending. Kept on this device. Tap Sync to retry.');
+  }finally{
+    foodBusy=false;
+    if(foodAgain&&availableForFood()&&cloudOn())scheduleFood(500);
+  }
+}
+function cloudSettings(){
+  const on=cloudOn();
+  return '<section class="card"><h2>Nutrition &amp; Muse</h2>'+
+    '<form id="goal-form"><b>Daily goals</b><div class="food-grid">'+foodInputs(goals,true)+'</div><button class="btn s">Save goals</button></form>'+
+    '<p class="hint">Sync shares meals, manual nutrition totals, recipes, products and goals with your Cloudflare database. Weight and workouts stay on this device.</p>'+
+    (!syncConfig()?'<div class="sub">Connect your Worker above to enable food sync.</div>':
+    !on?'<button class="btn" data-a="food-enable">Enable food sync</button>':
+    '<div class="dn food-actions"><button data-a="food-refresh">Sync food</button><button data-a="food-pause">Pause sync</button></div>'+
+    '<div role="status" id="food-status" class="hint">'+esc(foodStatus)+'</div>'+
+    '<details id="muse-panel"><summary>Muse meal access</summary><p class="hint">This separate key lets Muse read and change food entries and your library, and read goals. Your steps key stays separate. Pausing sync does not revoke access.</p>'+
+    '<button class="btn s" data-a="muse-guide">Copy Muse instructions</button>'+
+    '<button class="btn s" data-a="muse-key">Create or replace meal key</button>'+
+    '<div id="muse-output" hidden><label>Meal key · shown once<input class="plan-input" id="muse-key" type="password" autocomplete="off" readonly></label>'+
+    '<button class="btn s" data-a="copy-key">Copy meal key</button><button class="food-action" data-a="hide-key">Hide and clear</button></div>'+
+
+    '<button class="food-action" data-a="muse-revoke">Revoke meal key</button></details>')+'</section>';
+}
+function museInstructions(url){
+  return 'Utwórz osobny łącznik „Fitness Meals” dla '+url+'. Użyj bezpiecznego pola Bearer Token i Content-Type application/json. Nie zmieniaj łącznika kroków. '+
+  'GET /meals?date=YYYY-MM-DD zwraca meals, rev, totals, goals, remaining, incomplete oraz manual. GET /library zwraca items (przepisy i produkty), goals i rev. '+
+  'Na polecenie zapisu wyślij POST /meals z JSON np. {"action":"add","id":"unikalny-id","date":"YYYY-MM-DD","time":"HH:mm","name":"Nazwa","kcal":400,"p":20,"c":35,"f":20,"estimated":true}. '+
+  'Użyj czasu Europe/Warsaw. Podaj sumy całego posiłku, makro w gramach. Utwórz nowy UUID dla każdej porcji, zachowaj go przy ponowieniu. Dla zapisanego przepisu lub produktu zamiast nazwy i wartości podaj libraryId oraz amount (porcje lub gramy). '+
+  'Zdjęcia analizuj w Muse, do API wysyłaj tylko dane posiłku. Oszacowania oznacz estimated:true, dopytaj o niejasne ilości i potwierdź oszacowanie przed zapisem. Nieznane makra pomiń. '+
+  'POST /library dodaje produkt (id,name,product:true,kcal,p,c,f na 100 g) lub przepis (id,name,yield jako liczba porcji, wartości dla całości lub ingredients z name,grams,kcal,p,c,f na 100 g). '+
+  'Przed korektą pobierz bieżące dane GET. POST na tej samej ścieżce z action edit lub delete, id, rev i dla posiłków date. Przy edycji podaj zmienione pola. Usuwaj po potwierdzeniu. Przy 409 odczytaj ponownie, sprawdź id i poproś o decyzję przy konflikcie. '+
+  'Potwierdzaj zapis tylko po saved:true. Nie interpretuj niepełnych makr jako zera. Zacznij od GET /library, bez wpisów testowych.';
+}
+async function cloudAction(act,button){
+  if(act==='food-enable'){
+    if(!confirm('Upload existing food history, manual nutrition, recipes, products and goals to this Worker and merge with its food diary?'))return;
+    const url=syncConfig().url;
+    if(foodCloud&&foodCloud.url!==url&&!confirm('This is a different Worker. Share your food history with it?'))return;
+    foodEpoch++;persistCloud(foodCloud?.url===url?{...foodCloud,paused:false}:{url,after:0,docs:{}});
+    render();return syncFood();
+  }
+  if(act==='food-pause'){
+    foodEpoch++;persistCloud({...foodCloud,paused:true});foodStatus='';render();return;
+  }
+  if(act==='food-refresh')return syncFood();
+  if(act==='muse-guide'||act==='copy-key'){
+    const key=act==='copy-key';
+    const ok=await copy(key?$('muse-key').value:museInstructions(syncConfig().url));
+    toast(ok?(key?'Meal key copied':'Instructions copied without key'):'Copy failed');return;
+  }
+  if(act==='hide-key'){$('muse-key').value='';$('muse-output').hidden=true;return}
+  const rotate=act==='muse-key';
+  if(!confirm(rotate?'Create a new meal key? This invalidates any previous meal key. Save the new one now in your password manager.':'Stop Muse access to food? Your diary will be kept.'))return;
+  button.disabled=true;
+  try{
+    const result=await foodRequest('/food/access',{action:rotate?'rotate':'revoke'});
+    if(!$('muse-output'))return;
+    $('muse-key').value=result.token||'';$('muse-output').hidden=!rotate;
+    toast(rotate?'Save your meal key now':'Meal key revoked');
+  }catch{toast('Could not confirm key change. Check connection.')}
+  finally{button.disabled=false}
+}
+
 let syncing=false,stepStatus='';
 function syncConfig(){
   try{return JSON.parse(localStorage.getItem(KS)||'null')}catch(e){return null}
@@ -382,7 +614,7 @@ function syncConfig(){
 function syncSettings(){
   const cfg=syncConfig();
   return `<details class="card" ${cfg||tab==='bk'?'open':''}><summary>Connect steps &amp; meal AI</summary>
-   <p class="hint">Optional Cloudflare Worker. Shortcuts sends dates and steps only. The tracker checks on open and resume. Manual totals take priority. AI receives only the meal description when you tap Estimate.</p>
+   <p class="hint">Steps sync on open and resume. Manual step totals take priority. AI receives only the meal description when you tap Estimate.</p>
    ${cfg?`<div class="sub">${esc(new URL(cfg.url).host)}</div><button class="btn s" data-a="sync-steps">Sync now</button><button class="btn s" data-a="disconnect-steps">Disconnect</button>`:`<label>HTTPS endpoint<input id="sync-url" type="url" class="plan-input" autocomplete="off" placeholder="https://your-worker.workers.dev"></label>
    <label>App token<input id="sync-token" type="password" class="plan-input" autocomplete="off"></label>
    <button class="btn s" data-a="connect-steps">Connect</button>`}
@@ -426,12 +658,12 @@ async function pullSteps(candidate){
   finally{clearTimeout(timer);syncing=false}
 }
 async function handleSync(act){
-  if(act==='disconnect-steps'){localStorage.removeItem(KS);stepStatus='';if(tab==='steps')stepsImportText=$('steps-text').value;render();return}
+  if(act==='disconnect-steps'){foodEpoch++;localStorage.removeItem(KS);stepStatus='';if(tab==='steps')stepsImportText=$('steps-text').value;render();return}
   if(act==='sync-steps')return pullSteps();
   try{
     const url=new URL($('sync-url').value.trim()),token=$('sync-token').value.trim();
     if(url.protocol!=='https:'||url.pathname!=='/'||!url.hostname.endsWith('.workers.dev')||url.port||url.username||url.password||url.search||url.hash||!/^[a-f0-9]{64}$/.test(token))throw Error();
-    await pullSteps({url:url.origin,token});
+    await pullSteps({url:url.origin,token});if(cloudOn())syncFood();
   }catch(e){stepMessage('Use the HTTPS workers.dev address and the 64-character app token.')}
 }
 
@@ -621,7 +853,7 @@ function dayView(){
   let h=`<div class="top"><div><h1>${isT?'Today':short(cur)}</h1><div class="sub">${isT?long(cur):'Editing a past day'}</div></div><span class="pill ${d.done?'ok':''}">${d.done?'Completed':'In progress'}</span></div>`;
   for(const c of CARDS){
     h+=`<div class="card ${c.big?'big':''}"><h2>${c.t}</h2>`;
-    if(c.t==='Nutrition')h+='<div id="nutrition">'+foodLog(d)+'<details '+(nutrients.some(k=>d[k]!=null)?'open':'')+'><summary>Manual entries</summary><p class="sub">Enter only food not logged above. These values are added to the daily totals.</p>';
+    if(c.t==='Nutrition')h+='<div id="nutrition"><div id="food-log">'+foodLog(d)+'</div><details '+(nutrients.some(k=>d[k]!=null)?'open':'')+'><summary>Manual entries</summary><p class="sub">Enter only food not logged above. These values are added to the daily totals.</p>';
     for(const [k,l,u,m] of c.r){
       h+=`<div class="row">${c.big?'':`<label for="i-${k}">${l}</label>`}<div class="f"><input id="i-${k}" data-k="${k}" inputmode="${m}" autocomplete="off" placeholder="–" value="${d[k]!==undefined?esc(d[k]):''}">${u?`<span class="u">${u}</span>`:''}</div></div>`;
     }
@@ -793,9 +1025,10 @@ function backupView(){
    <div class="row"><label>Recipes</label><b>${recipes.length}</b></div>
    <div class="row"><label>Last backup</label><b>${lb?short(lb):'Never'}</b></div></div>
   ${syncSettings()}
+  ${cloudSettings()}
   <button class="btn" data-a="export">Export backup</button>
   <button class="btn s" data-a="import">Restore from file</button>
-  <p class="hint">Export opens the iPhone share sheet. Choose Save to Files and keep the file somewhere safe, for example iCloud Drive. Restoring replaces all data currently in the app.</p>
+  <p class="hint">Export opens the iPhone share sheet. Choose Save to Files and keep the file somewhere safe, for example iCloud Drive. Restoring replaces local data and turns off food sync. The cloud copy is unchanged.</p>
   <details class="card"><summary>If export or restore fails, use text</summary>
    <textarea id="bt" placeholder="Paste backup text here to restore"></textarea>
    <button class="btn s" data-a="tcopy">Copy backup as text</button>
@@ -841,7 +1074,7 @@ async function doCopy(){
 }
 
 /* ---------- backup ---------- */
-const backupJson=()=>JSON.stringify({app:'fitness-tracker',version:5,exported:new Date().toISOString(),days:db,plans,recipes},null,1);
+const backupJson=()=>JSON.stringify({app:'fitness-tracker',version:6,exported:new Date().toISOString(),days:db,plans,recipes,goals},null,1);
 function markBackup(){localStorage.setItem(KB,today());if(tab==='bk')render();toast('Backup exported')}
 
 async function exportBackup(){
@@ -875,30 +1108,37 @@ function clean(days){
 function restore(text){
   let o;try{o=JSON.parse(text)}catch(e){return toast('This is not a valid backup')}
   if(!o||o.app!=='fitness-tracker'||!o.days||typeof o.days!=='object')return toast('This is not a fitness tracker backup');
-  let days,restoredRecipes;
+  let days,restoredRecipes,restoredGoals;
   try{
-    days=clean(o.days);restoredRecipes=o.recipes===undefined?recipes:o.recipes.map(cleanRecipe);
+    days=clean(o.days);restoredGoals=o.goals===undefined?goals:foodValues(o.goals);restoredRecipes=o.recipes===undefined?recipes:o.recipes.map(cleanRecipe);
   }catch(e){return toast('Invalid meals or recipes. Nothing restored.')}
   const n=Object.keys(days).length;
   const restoredPlans=o.plans===undefined?plans:cleanPlans(o.plans);
-  if(!n&&!restoredPlans.length&&!(o.recipes&&restoredRecipes.length))return toast('This backup contains no data');
+  if(!n&&!restoredPlans.length&&!(o.recipes&&restoredRecipes.length)&&!Object.keys(restoredGoals).length)return toast('This backup contains no data');
   const have=Object.keys(db).filter(filled).length;
   if(!confirm('Replace all data in the app ('+have+' days) with this backup ('+n+' days and '+restoredPlans.length+' training plans, '+restoredRecipes.length+' recipes)? This cannot be undone.'))return;
   const before=[];
   try{
-    for(const [key,data] of [[K,days],[KP,restoredPlans],[KR,restoredRecipes]]){
+    for(const [key,data] of [[K,days],[KP,restoredPlans],[KR,restoredRecipes],[KG,restoredGoals],[KF,null]]){
       const old=localStorage.getItem(key);localStorage.setItem(key,JSON.stringify(data));before.push([key,old]);
     }
   }catch(e){
     for(const [key,old] of before.reverse())old===null?localStorage.removeItem(key):localStorage.setItem(key,old);
     return toast('Could not restore. Check available storage.');
   }
-  stepBatch=[];db=days;plans=restoredPlans;recipes=restoredRecipes;editingPlan=null;cur=today();tab='day';render();toast('Backup restored');
+  foodEpoch++;foodCloud=null;foodStatus='';goals=restoredGoals;stepBatch=[];db=days;plans=restoredPlans;recipes=restoredRecipes;editingPlan=null;cur=today();tab='day';render();toast('Backup restored');
 }
 
 /* ---------- events ---------- */
 document.addEventListener('submit',e=>{
-  if(e.target.matches('#recipe-form,#quick-form,.food-recipe')){
+  if(e.target.id==='goal-form'){
+    e.preventDefault();
+    try{
+      const next=foodValues(Object.fromEntries(new FormData(e.target)));
+      localStorage.setItem(KG,JSON.stringify(next));goals=next;delete e.target.dataset.dirty;toast('Goals saved');scheduleFood();
+    }catch(err){foodError(err)}return;
+  }
+  if(e.target.matches('#recipe-form,#product-form,#quick-form,.food-recipe')){
     e.preventDefault();try{submitFood(e.target)}catch(err){foodError(err)}return;
   }
   if(e.target.classList.contains('replace-exercise-form')){
@@ -969,6 +1209,7 @@ document.addEventListener('change',async e=>{
   }
 });
 document.addEventListener('input',e=>{
+  if(e.target.form?.id==='goal-form'){e.target.form.dataset.dirty='yes';return}
   if(e.target.id==='food-name'&&$('quick-form')?.dataset.estimated==='yes'&&$('ai-result')){
     $('ai-result').textContent='Description changed. Check the values or estimate again.';
   }
@@ -998,7 +1239,7 @@ document.addEventListener('input',e=>{
   const v=k==='notes'?e.target.value:e.target.value.replace(',','.').trim();
   if(v.trim()==='')delete d[k];else d[k]=v;
   if(!Object.keys(d).length)delete db[cur];
-  if(nutrients.includes(k))$('food-total').innerHTML=foodSummary(d);
+  if(nutrients.includes(k)){$('food-total').innerHTML=foodSummary(d);scheduleFood()}
   save();
 });
 
@@ -1007,6 +1248,9 @@ document.addEventListener('click',async e=>{
   if(dd){cur=dd.dataset.d;tab='day';render();toTop();return}
   const a=e.target.closest('[data-a]');if(!a)return;
   const act=a.dataset.a;
+  if(['food-enable','food-pause','food-refresh','muse-key','muse-revoke','muse-guide','copy-key','hide-key'].includes(act)){
+    try{await cloudAction(act,a)}catch(err){foodError(err)}return;
+  }
   if(act==='connect-steps'||act==='disconnect-steps'||act==='sync-steps'){await handleSync(act);return}
   if(act==='estimate-meal'){await estimateMeal(a);return}
   if(tab==='food'||['recipes','quick-food','change-meal'].includes(act)){
@@ -1101,8 +1345,10 @@ $('cl').onclick=()=>$('sheet').classList.remove('show');
 $('sheet').onclick=e=>{if(e.target.id==='sheet')$('sheet').classList.remove('show')};
 
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pullSteps()});
-pullSteps();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){pullSteps();syncFood()}});
+document.addEventListener('focusout',()=>{if(foodAgain)scheduleFood()});
+if(typeof window!=='undefined')window.addEventListener('online',()=>{pullSteps();syncFood()});
+pullSteps();syncFood();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 render();
 </script>

@@ -6,6 +6,7 @@
   "workers_dev": true,
   "vars": { "APP_ORIGIN": "https://hubertdowgird.github.io" },
   "kv_namespaces": [{ "binding": "STEPS" }],
+  "d1_databases": [{ "binding": "FOOD" }],
   "ai": { "binding": "AI" },
   "observability": { "enabled": false }
 }

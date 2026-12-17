@@ -1,3 +1,4 @@
+import { foodApi } from './food-api.mjs';
 // Optional, single-user Cloudflare Worker. Both tokens must be independent secrets.
 const MODEL='@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const fields=['kcal','p','c','f'];
@@ -39,6 +40,7 @@ export default {
     }
     const route=new URL(req.url).pathname;
     if(req.method==='OPTIONS')return reply(204);
+    if(['/meals','/library','/food/sync','/food/access'].includes(route))return foodApi(req,env,reply);
     const write=route==='/steps'&&req.method==='POST';
     if(!(write||route==='/steps'&&req.method==='GET'||route==='/estimate'&&req.method==='POST'))return reply(404);
     if(![env.APP_TOKEN,env.STEPS_TOKEN].every(t=>typeof t==='string'&&/^[a-f0-9]{64}$/.test(t))||env.APP_TOKEN===env.STEPS_TOKEN)return reply(503);
