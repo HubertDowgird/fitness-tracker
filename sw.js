@@ -1,4 +1,4 @@
-const C='fit-v17',A=['./','index.html','manifest.json','icon-180.png','icon-512.png'];
+const C='fit-v18',A=['./','index.html','manifest.json','icon-32.png?v=18','icon-180.png?v=18','icon-192.png?v=18','icon-512.png?v=18'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(A)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>/^fit-v\d+$/.test(x)&&x!==C).map(x=>caches.delete(x)))).then(()=>clients.claim()))});
 self.addEventListener('fetch',e=>{
