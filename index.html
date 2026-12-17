@@ -45,6 +45,12 @@ textarea{width:100%;min-height:84px;background:var(--field);border:1px solid var
 .hint{color:var(--mut);font-size:14px;margin:14px 4px}
 details.card summary{cursor:pointer;color:var(--mut)}
 details.card[open] summary{margin-bottom:10px}
+/* Let the form extend behind the keyboard even when iOS pans the viewport.
+   Extra scroll range lets the last field move clear of the keyboard. */
+body.typing{max-height:100%}
+body.typing nav{display:none}
+body.typing #app{scroll-padding-bottom:var(--covered)}
+body.typing #app::after{content:"";display:block;height:var(--covered)}
 /* Keep the tabs in a separate grid row so the last action scrolls clear of them. */
 nav{padding:6px max(10px,env(safe-area-inset-right,0px)) max(8px,calc(env(safe-area-inset-bottom,0px) - var(--outside-bottom,0px))) max(10px,env(safe-area-inset-left,0px))}
 .tabs{max-width:500px;margin:auto;display:flex;background:var(--card);border:1px solid var(--line);border-radius:26px;padding:4px;box-shadow:0 3px 12px #2823490b}
@@ -209,22 +215,67 @@ function homeFrame(inner,visible,screenHeight,topInset){
   const outside=topInset>0&&Math.abs(gap-topInset)<=1?Math.max(0,gap):0;
   return {height,outside};
 }
-function fitHomeScreen(){
-  const view=window.visualViewport;
-  if(view&&view.scale!==1)return;
-  const top=parseFloat(getComputedStyle(document.body).paddingTop);
-  const {height,outside}=homeFrame(window.innerHeight,view?.height,window.screen.height,top);
-  if(!height)return;
-  const style=document.documentElement.style;
-  style.setProperty('--visible-height',height+'px');
-  style.setProperty('--outside-bottom',outside+'px');
+// Distinguish the software keyboard from safe areas, zoom and hardware input.
+function keyboardOpen(editing,inner,visible,resting){
+  return editing&&visible>0&&Math.max(inner,resting)-visible>100;
 }
-if(typeof window!=='undefined'&&(navigator.standalone||window.matchMedia?.('(display-mode: standalone), (display-mode: fullscreen)').matches)){
-  fitHomeScreen();
-  window.addEventListener('pageshow',fitHomeScreen);
-  window.addEventListener('resize',fitHomeScreen);
-  window.visualViewport?.addEventListener('resize',fitHomeScreen);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)fitHomeScreen()});
+function fieldShift(rect,top,bottom){
+  if(rect.top<top)return rect.top-top;
+  return Math.max(0,Math.min(rect.bottom-bottom,rect.top-top));
+}
+function installViewport(standalone){
+  const view=window.visualViewport,body=document.body,app=document.getElementById('app');
+  let resting=0,width=0,frame=0,reveal=false;
+  function fit(){
+    frame=0;
+    if(view&&view.scale!==1)return;
+    const field=document.activeElement;
+    const editing=app.contains(field)&&field.matches('textarea,input:not([type="checkbox"],[type="file"],[type="button"],[type="submit"])');
+    const inner=window.innerHeight,visible=view?.height||inner;
+    if(width!==window.innerWidth){width=window.innerWidth;resting=0}
+    const typing=keyboardOpen(editing,inner,visible,resting);
+    body.classList.toggle('typing',typing);
+    if(typing){
+      // A focused field can pan iOS down the page without resizing the layout.
+      const offset=Math.max(0,view?.offsetTop||0);
+      const bounds=app.getBoundingClientRect();
+      const bottom=Math.min(bounds.bottom,offset+visible);
+      body.style.setProperty('--covered',Math.ceil(bounds.bottom-bottom+16)+'px');
+      if(reveal){
+        const top=Math.max(bounds.top,offset)+12;
+        app.scrollTop+=fieldShift(field.getBoundingClientRect(),top,bottom-16);
+      }
+    }else{
+      body.style.removeProperty('--covered');
+      if(!editing||visible>=resting)resting=visible;
+      if(standalone){
+        const top=parseFloat(getComputedStyle(body).paddingTop);
+        const {height,outside}=homeFrame(inner,visible,window.screen.height,top);
+        if(height){
+          body.style.setProperty('--visible-height',height+'px');
+          body.style.setProperty('--outside-bottom',outside+'px');
+        }
+      }
+    }
+    reveal=false;
+  }
+  function queue(event){
+    // Scrolling by hand must never pull the user back to the focused field.
+    if(event.type!=='scroll')reveal=true;
+    if(!frame)frame=requestAnimationFrame(fit);
+  }
+  fit();
+  window.addEventListener('pageshow',queue);
+  window.addEventListener('resize',queue);
+  view?.addEventListener('resize',queue);
+  view?.addEventListener('scroll',queue);
+  document.addEventListener('focusin',queue);
+  document.addEventListener('focusout',queue);
+  document.addEventListener('visibilitychange',queue);
+}
+if(typeof window!=='undefined'){
+  const standalone=navigator.standalone||window.matchMedia?.('(display-mode: standalone), (display-mode: fullscreen)').matches;
+  if(standalone||navigator.maxTouchPoints>0)installViewport(standalone);
 }
 
 const K='fit.days.v1',KB='fit.lastBackup',KP='fit.plans.v1';

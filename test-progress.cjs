@@ -17,6 +17,15 @@ const context = vm.createContext({
 const source = fs.readFileSync('index.html', 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
 vm.runInContext(source, context);
 const run = code => vm.runInContext(code, context);
+assert.equal(run('keyboardOpen(true,812,404,812)'),true); // iOS pans the visual viewport.
+assert.equal(run('keyboardOpen(true,404,404,812)'),true); // Some browsers resize both.
+assert.equal(run('keyboardOpen(true,874,812,812)'),false); // 62pt status area only.
+assert.equal(run('keyboardOpen(false,812,404,812)'),false);
+assert.equal(run('keyboardOpen(true,812,812,812)'),false); // Hardware keyboard or Done.
+assert.equal(run('fieldShift({top:400,bottom:444},122,498)'),0);
+assert.equal(run('fieldShift({top:500,bottom:544},122,498)'),46);
+assert.equal(run('fieldShift({top:100,bottom:144},122,498)'),-22);
+console.log('PASS: keyboard detection, panned viewport, field visibility and hardware keyboard.');
 // The iPhone Home Screen may clip a full-height CSS viewport at 812 of 874 points.
 assert.equal(run('homeFrame(874,812,874,62).height'),812);
 assert.equal(run('homeFrame(812,874,874,62).height'),812);
