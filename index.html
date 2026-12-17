@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Fitness">
-<meta name="theme-color" content="#0c0f12">
+<meta name="theme-color" content="#f6f6fc">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Fitness Tracker</title>
 <style>
-:root{--bg:#0c0f12;--card:#151a1f;--field:#0f1317;--line:#252c34;--txt:#eef1f4;--mut:#8b96a3;--acc:#5fd3a6;color-scheme:dark}
+:root{--bg:#f6f6fc;--card:#fff;--field:#f4f4fa;--line:#e6e6f0;--txt:#21213b;--mut:#64667d;--acc:#6444ce;color-scheme:light}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
 body{position:fixed;inset:0;height:auto;display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden;padding-top:env(safe-area-inset-top,0px)}
@@ -22,7 +22,7 @@ body{position:fixed;inset:0;height:auto;display:grid;grid-template-rows:minmax(0
 h1{font-size:28px;letter-spacing:-.02em;margin:0;font-weight:700}
 .sub{color:var(--mut);font-size:14px;margin-top:2px}
 .pill{font-size:13px;padding:5px 12px;border-radius:99px;border:1px solid var(--line);color:var(--mut);white-space:nowrap;margin-top:4px}
-.pill.ok{color:var(--acc);border-color:rgba(95,211,166,.45);background:rgba(95,211,166,.08)}
+.pill.ok{color:#076c5f;border-color:#bcf0df;background:#d9f9ee}
 .dn{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
 .dn button{background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:14px;padding:12px;font:inherit}
 .dn button:disabled{opacity:.3}
@@ -33,13 +33,9 @@ h1{font-size:28px;letter-spacing:-.02em;margin:0;font-weight:700}
 .f{display:flex;align-items:center;gap:8px}
 .f input{width:112px;background:var(--field);border:1px solid var(--line);border-radius:12px;color:var(--txt);font:inherit;font-size:18px;font-weight:600;padding:9px 12px;text-align:right;outline:none}
 .f input:focus,textarea:focus{border-color:var(--acc)}
-.u{color:var(--mut);font-size:14px;width:32px}
-.big{text-align:center;padding:20px 16px}
-.big .f{justify-content:center}
-.big .f input{width:190px;font-size:44px;font-weight:700;padding:8px 12px;letter-spacing:-.02em}
-.big .u{font-size:18px;width:auto}
+
 textarea{width:100%;min-height:84px;background:var(--field);border:1px solid var(--line);border-radius:12px;color:var(--txt);font:inherit;padding:10px 12px;resize:vertical;outline:none}
-.btn{display:block;width:100%;border:0;border-radius:16px;padding:16px;font:inherit;font-size:17px;font-weight:600;background:var(--acc);color:#05150e;margin-top:6px}
+.btn{display:block;width:100%;border:0;border-radius:16px;padding:16px;font:inherit;font-size:17px;font-weight:600;background:var(--acc);color:#fff;margin-top:6px}
 .btn:active{opacity:.85}
 .btn.s{background:transparent;color:var(--mut);border:1px solid var(--line);margin-top:10px}
 .day{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px;color:var(--txt);font:inherit}
@@ -63,14 +59,13 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .box{background:var(--card);width:100%;max-height:88%;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));max-width:520px;margin:0 auto}
 .box h3{margin:0;font-size:19px}
 pre{white-space:pre-wrap;word-break:break-word;font:13px/1.55 ui-monospace,Menlo,monospace;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0}
-#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--acc);color:#05150e;padding:10px 18px;border-radius:99px;font-weight:600;opacity:0;transition:opacity .25s;pointer-events:none;z-index:10;max-width:90%;text-align:center}
+#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--acc);color:#fff;padding:10px 18px;border-radius:99px;font-weight:600;opacity:0;transition:opacity .25s;pointer-events:none;z-index:10;max-width:90%;text-align:center}
 #toast.show{opacity:1}
 .plan-input{width:100%;background:var(--field);border:1px solid var(--line);border-radius:12px;color:var(--txt);font:inherit;padding:12px;margin:6px 0 12px}
 .plan-input:focus{outline:1px solid var(--acc)}
 .plan-exercises{padding-left:24px;overflow-wrap:anywhere}
 .plan-name{overflow-wrap:anywhere;color:var(--txt)!important}
 .workout-toggle{display:flex;align-items:center;gap:10px;min-height:44px}
-.workout-toggle input{width:22px;height:22px;accent-color:var(--acc)}
 .workout-exercise{border-top:1px solid var(--line);padding-top:16px;margin-top:16px}
 .workout-exercise h3{font-size:17px;margin:0 0 10px;overflow-wrap:anywhere}
 .set-row{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;align-items:center;margin-bottom:8px}
@@ -83,17 +78,32 @@ pre{white-space:pre-wrap;word-break:break-word;font:13px/1.55 ui-monospace,Menlo
 .set-row .set-check input{width:22px;height:22px;margin:0;padding:0;accent-color:var(--acc)}
 .set-row.completed{background:rgba(95,211,166,.08);border-radius:10px}
 .set-row.completed .set-check{color:var(--acc)}
-.ranges{display:flex;gap:6px;margin:16px 0;flex-wrap:wrap}
-.ranges button{flex:1;min-height:44px;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--mut);font:inherit;font-size:14px}
-.ranges button[aria-pressed="true"]{color:var(--acc);border-color:var(--acc);background:rgba(95,211,166,.08)}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
-.stats .card{margin:0;min-width:0}.stat-value{font-size:26px;letter-spacing:-.03em;font-weight:700}.stat-note{font-size:12px;color:var(--mut);margin-top:5px}
-.chart{display:block;width:100%;height:auto;overflow:visible}.chart text{fill:var(--mut);font:11px system-ui,sans-serif}.chart .grid{stroke:var(--line);stroke-width:1}
-.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin:12px 0}.legend span:before{content:'';display:inline-block;width:16px;height:3px;background:var(--acc);margin-right:6px;vertical-align:middle}.legend span.raw:before{background:#8b96a3}
-.chart-detail{min-height:40px;color:var(--mut);font-size:13px;margin-top:8px}.chart-point{cursor:pointer;outline:none}.chart-point:focus{stroke:var(--txt);stroke-width:3}
-.week-bars{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));align-items:end;gap:6px;height:170px;margin-top:20px}.week-column{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;font-size:10px;color:var(--mut)}.week-bar{width:100%;max-width:34px;background:var(--acc);border-radius:6px 6px 2px 2px;min-height:4px}.week-column b{font-size:11px;color:var(--txt)}
-@media(max-width:360px){.stats .card{padding:12px}.stat-value{font-size:23px}}
-.food-total{padding:10px 0 14px}.food-total strong{font-size:26px;color:var(--acc)}
+.ranges{display:flex;gap:3px;padding:4px;background:#eae9f6;border-radius:15px}
+.ranges button,.chart-period button{border:0;background:none;font:inherit;color:var(--mut);font-weight:650;min-height:40px}
+.ranges button{flex:1;min-width:0;border-radius:11px;font-size:14px}
+.ranges button[aria-pressed=true]{color:var(--acc);background:white;box-shadow:0 2px 5px #37217c14}
+.chart-period{display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:600;margin:4px 0}
+.chart-period button{width:44px;height:44px;font-size:26px;color:var(--acc)}
+.chart-period button:disabled{opacity:.3}
+.plot{font-variant-numeric:tabular-nums}
+.plot .symbol{color:var(--ink)}
+.plot-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px}
+.plot-head>div:last-child{text-align:right}
+.plot-head strong{font-size:27px;letter-spacing:-.04em}
+.plot-head small{display:block;font-size:13px;color:var(--mut)}
+.plot-grid{display:grid;grid-template-columns:max-content minmax(0,1fr);grid-template-rows:116px;gap:10px;margin:18px 0 30px}
+.scale{display:flex;flex-direction:column;justify-content:space-between;font-size:11px;text-align:right;color:var(--mut);margin:-7px 0}
+.plot-bars{display:flex;min-width:0;height:100%;border-block:1px solid var(--line);background:linear-gradient(transparent calc(50% - .5px),var(--line) calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px))}
+.bar-slot{position:relative;display:flex;align-items:flex-end;justify-content:center;flex:1;min-width:0;height:100%;border:0;background:none;padding:0;opacity:1;font:inherit;color:var(--mut);touch-action:manipulation}
+.bar{display:block;width:68%;max-width:28px;min-height:3px;border-radius:6px 6px 1px 1px;background:var(--series);opacity:.56}
+.bar.zero{border-radius:4px;background:var(--ink)}
+.bar-slot[aria-pressed=true] .bar,.bar-slot:hover .bar{opacity:1}
+.bar-slot[aria-pressed=true] .tick{font-weight:700;color:var(--ink)}
+.tick{position:absolute;bottom:-21px;white-space:nowrap;font-size:11px}
+.bar-slot:first-child .tick{left:0}.bar-slot:last-child .tick{right:0}
+.plot-note,.blank-plot{text-align:center;background:var(--tint);color:var(--ink);font-size:13px;font-weight:600;padding:9px 5px;border-radius:11px}
+.blank-plot{margin-top:16px;padding:22px 10px}
+@media(max-width:360px){.tick{font-size:10px}.plot-head{font-size:13px}.plot-grid{gap:6px}}
 .food-line{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0;overflow-wrap:anywhere}
 .food-line>div,.food-grid label,.food-line label{min-width:0}
 .food-line .btn{width:auto;flex-shrink:0;font-size:15px;padding:12px 16px}
@@ -107,11 +117,60 @@ pre{white-space:pre-wrap;word-break:break-word;font:13px/1.55 ui-monospace,Menlo
 #nutrition .row{gap:4px}#nutrition .row input{width:96px}
 #nutrition summary{color:var(--mut)}
 .step-preview{max-height:34vh;overflow:auto}.step-preview p{font-size:14px}.card details>summary{padding:12px 0;color:var(--mut)}
+.symbol{display:block;width:22px;height:22px;flex-shrink:0}
+button,summary,.workout-toggle{cursor:pointer}
+button:disabled{cursor:default}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.card,.day{box-shadow:0 3px 12px rgba(43,38,91,.035)}
+.card h2,.workout-toggle{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:700;color:var(--txt);letter-spacing:-.02em}
+.pill.active{color:#8e5100;background:#fff0cd;border-color:#ffe6ad}
+.day-head h1{display:flex;align-items:center;gap:10px;letter-spacing:-.04em;font-size:31px}
+.sun-icon{color:#ffac18;width:26px;height:26px}
+.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.weight{--series:#7955e7;--ink:#5635b6;--tint:#eae4ff}
+.steps{--series:#0ab394;--ink:#076c5f;--tint:#d3f6eb}
+.metric{display:block;cursor:text;border-radius:20px;padding:15px 16px 12px;background:var(--tint);color:var(--ink)}
+.metric:focus-within{box-shadow:inset 0 0 0 2px var(--series)}
+.metric-label,.metric-value{display:flex;align-items:center;gap:7px;font-size:15px;font-weight:650}
+.edit-icon{margin-left:auto;width:15px;height:15px;opacity:.72}
+.metric-value{margin-top:7px;align-items:baseline}
+.metric-value input{font:inherit;font-weight:700;letter-spacing:-.035em;font-size:clamp(24px,7vw,31px);padding:0;background:none;color:var(--txt);min-width:0;width:100%;border:0;outline:none}
+.metric-value input::placeholder{color:var(--ink);opacity:.65}
+.food-icon{color:#ed602d}
+.lift-icon{color:var(--acc)}
+.workout-card{padding-block:10px}
+.workout-toggle input{appearance:none;position:relative;width:48px;height:28px;border:none;border-radius:20px;background:#c5c6d6;margin:0 0 0 auto;cursor:pointer}
+.workout-toggle input:checked{background:var(--acc)}
+.workout-toggle input:before{content:'';position:absolute;top:3px;left:3px;background:white;width:22px;height:22px;border-radius:50%;box-shadow:0 1px 4px #26234d26}
+.workout-toggle input:checked:before{left:23px}
+.workout-card label[for="workout-plan"]{display:block;margin-top:12px}
+.history>.card{padding:0;border:0;box-shadow:none;margin:0}
+.food-total{padding:4px 0 10px}
 .calorie-head,.macros{display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap}
+.calorie-head strong{font-size:29px;letter-spacing:-.035em}
+.calorie-head small{font-size:16px;letter-spacing:0}
 .calorie-head span,.macros{font-size:13px;color:var(--mut)}
-.macros{margin-top:10px}.macros b{display:block;color:var(--txt);font-size:14px;font-weight:600;margin-top:3px}
-.food-total progress{width:100%;height:7px;appearance:none;border:0;border-radius:6px;overflow:hidden;background:var(--line);accent-color:var(--acc)}
-.food-total progress::-webkit-progress-bar{background:var(--line)}.food-total progress::-webkit-progress-value{background:var(--acc)}
+.macros{margin-top:16px;gap:12px}
+.macros>div{flex:1}
+.macros b{display:block;color:var(--txt);font-size:14px;font-weight:650;margin-top:2px}
+.food-total progress{display:block;width:100%;height:6px;margin-top:7px;appearance:none;border:0;border-radius:8px;overflow:hidden;background:var(--field);accent-color:var(--fill)}
+.food-total .track-kcal{height:10px;--fill:#ff814d}
+.track-p{--fill:#8263e5}.track-c{--fill:#ffb62e}.track-f{--fill:#13b999}
+.food-total progress::-webkit-progress-bar{background:var(--field)}
+.food-total progress::-webkit-progress-value{background:var(--fill);border-radius:8px}
+.food-total progress::-moz-progress-bar{background:var(--fill);border-radius:8px}
+.food-actions{grid-template-columns:1.2fr 1fr;margin-bottom:2px}
+.food-actions button{background:#f0edff;border:0;font-size:14px;font-weight:600}
+.food-actions button:last-child{background:var(--acc);color:white}
+nav{background:var(--card);box-shadow:0 -4px 14px #20155106}
+nav button{font-weight:550;min-width:0;gap:2px;position:relative}
+nav button.on{font-weight:700}
+nav button.on:before{content:'';position:absolute;top:0;width:36px;height:3px;border-radius:0 0 6px 6px;background:var(--acc)}
+nav button.on svg{stroke-width:2.2}
+@media(max-width:360px){
+  .wrap{padding-inline:10px}.metric{padding-inline:12px}.macros{gap:7px}.macros b{font-size:12px}
+  .food-actions button{font-size:12px}nav button{font-size:11px}
+}
 .food-entry{border-top:1px solid var(--line);padding:11px 0}.food-entry .sub{font-size:13px}
 #goal-form{margin:12px 0}#goal-form .food-grid{margin-top:12px}
 #day-food-status{font-size:13px}.food-action{flex-shrink:0}
@@ -121,9 +180,9 @@ pre{white-space:pre-wrap;word-break:break-word;font:13px/1.55 ui-monospace,Menlo
 <div id="app"></div>
 <nav>
   <button id="n-day"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>Today</button>
-  <button id="n-list"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Days</button>
+  <button id="n-list"><svg viewBox="0 0 24 24"><path d="M7 3v4m10-4v4M3 10h18M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2"/></svg>Days</button>
   <button id="n-ex"><svg viewBox="0 0 24 24"><path d="M6 8v8M3 10v4M18 8v8M21 10v4M6 12h12"/></svg>Exercises</button>
-  <button id="n-progress"><svg viewBox="0 0 24 24"><path d="M4 4v16h16M7 14l4-5 4 3 5-7"/></svg>Progress</button>
+  <button id="n-progress"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 16v-6m6 6V4m6 12V8"/></svg>Progress</button>
   <button id="n-bk"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg>Backup</button>
 </nav>
 <input type="file" id="file" accept=".json,application/json" hidden>
@@ -149,8 +208,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const filled=k=>db[k]&&Object.keys(db[k]).length>0;
 const monday=date=>addDays(date,-((new Date(date+'T12:00:00').getDay()+6)%7));
 let cur=today(),tab='day',weekStart=monday(today());
-let progressRange=30;
-let progressExercise='';
+let progressRange=7,progressEnd='';
 let stepsImportText='',stepsImportError='',stepsPreviewText='';
 
 function save(){try{localStorage.setItem(K,JSON.stringify(db))}catch(e){toast('Could not save data')}}
@@ -159,18 +217,14 @@ const long=d=>new Date(d+'T12:00:00').toLocaleDateString('en-GB',{weekday:'long'
 const short=d=>new Date(d+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
 const toTop=()=>{$('app').scrollTop=0};
 
-const CARDS=[
- {t:'Body weight',r:[['weight','Morning weight','kg','decimal']]},
- {t:'Activity',r:[['steps','Steps','','numeric']]},
- {t:'Nutrition',r:[['kcal','Calories eaten','kcal','numeric'],['p','Protein','g','decimal'],['c','Carbohydrates','g','decimal'],['f','Fat','g','decimal']]}
-];
+
 const NUM=['weight','sh','sm','ss','steps','act','rest','kcal','p','c','f'];
 
 function render(){
   if(foodAgain&&tab!=='food'&&!foodBusy)scheduleFood();
-  $('n-day').classList.toggle('on',tab==='day'||tab==='food'||tab==='steps');
+  $('n-day').classList.toggle('on',tab==='day'||tab==='food');
   $('n-list').classList.toggle('on',tab==='list');
-  $('n-bk').classList.toggle('on',tab==='bk');
+  $('n-bk').classList.toggle('on',tab==='bk'||tab==='steps');
   $('n-ex').classList.toggle('on',tab==='ex');
   $('n-progress').classList.toggle('on',tab==='progress');
   $('app').innerHTML='<div class="wrap">'+(tab==='day'?dayView():tab==='list'?listView():tab==='ex'?exercisesView():tab==='progress'?progressView():tab==='steps'?stepsImportView():tab==='food'?foodView():backupView())+'</div>';
@@ -244,12 +298,17 @@ function foodSummary(d){
   const total=dailyNutrition(d),meals=d.meals||[];
   const incomplete=k=>meals.some(m=>m[k]==null);
   const target=goals.kcal,used=total.kcal??0;
-  return `<div class="food-total"><div class="calorie-head"><strong>${total.kcal??'–'} kcal</strong>
+  const meter=(k,label)=>goals[k]?`<progress class="track-${k}" aria-label="${label}" value="${Math.min(total[k]??0,goals[k])}" max="${goals[k]}"></progress>`:'';
+  return `<div class="food-total"><div class="calorie-head"><strong>${total.kcal??'–'} <small>kcal</small></strong>
     ${target?`<span>${rounded(Math.abs(target-used))} ${used>target?'over':'left'} of ${target}</span>`:''}</div>
-    ${target?`<progress aria-label="Daily calories" value="${Math.min(used,target)}" max="${target}"></progress>`:''}
-    <div class="macros">${nutrients.slice(1).map((k,i)=>`<div>${['Protein','Carbs','Fat'][i]}<b>${total[k]??'–'}${incomplete(k)?'*':''}${goals[k]?' / '+goals[k]:''} g</b></div>`).join('')}</div>
+    ${meter('kcal','Daily calories')}
+    <div class="macros">${nutrients.slice(1).map((k,i)=>{
+      const label=['Protein','Carbs','Fat'][i];
+      return `<div class="macro-${k}"><span>${label}</span><b>${total[k]??'–'}${incomplete(k)?'*':''}${goals[k]?' / '+goals[k]:''} g</b>${meter(k,label)}</div>`;
+    }).join('')}</div>
     ${nutrients.some(incomplete)?'<div class="sub">* Only known values are included.</div>':''}</div>`;
 }
+
 function foodLog(d){
   const rows=(d.meals||[]).map((m,i)=>({m,i})).sort((a,b)=>(a.m.time||'99').localeCompare(b.m.time||'99'));
   return `<div id="food-total">${foodSummary(d)}</div>
@@ -652,7 +711,7 @@ async function pullSteps(candidate){
     if(candidate)localStorage.setItem(KS,JSON.stringify(cfg));
     stepMessage('Updated days: '+changes+'. Manual totals kept: '+skipped+'.');
     if(candidate&&(tab==='steps'||tab==='bk')){if(tab==='steps')stepsImportText=$('steps-text').value;render()}
-    if(changes&&tab==='list')render();
+    if(changes&&(tab==='list'||tab==='progress'))render();
     if(changes&&tab==='day'&&$('i-steps')&&document.activeElement!==$('i-steps'))$('i-steps').value=db[cur]?.steps??'';
   }catch(e){stepMessage(e.name==='QuotaExceededError'?'Storage full. Export a backup.':'Could not sync. Check the URL, token and network.')}
   finally{clearTimeout(timer);syncing=false}
@@ -718,7 +777,7 @@ function stepsImportView(){
     stepsPreviewText=stepsImportText;
     preview=`<div class="card"><h2>Ready to import</h2><p><b>${short(p.date)}</b><br>${p.steps.toLocaleString('en-GB')} steps</p><p class="hint">${db[p.date]?.steps!==undefined?'Replaces the saved total of '+esc(db[p.date].steps)+' steps.':'Adds steps to this day.'} Other fields and workouts stay unchanged.</p><button class="btn" data-a="save-steps">Save steps for this date</button></div>`;
   }catch(e){preview=`<p class="hint" role="alert">${esc(e.message)}</p>`}
-  return `<div class="top"><div><h1>Apple Health steps</h1><div class="sub">Import with an iPhone Shortcut</div></div></div>
+  return `<div class="top"><div><h1>Import steps</h1><div class="sub">Import with an iPhone Shortcut</div></div></div>
   ${syncSettings()}
   ${stepFileView()}
   <div class="card"><h2>1. Run your shortcut</h2><p>Run <b>Fitness Steps</b>, then return to this tracker from its usual Home Screen icon.</p><a class="btn s" style="text-align:center;text-decoration:none" href="shortcuts://run-shortcut?name=Fitness%20Steps">Run Fitness Steps</a><p class="hint">Set up the shortcut below first. This imports a daily snapshot, not background sync.</p></div>
@@ -726,7 +785,7 @@ function stepsImportView(){
   <details class="card" ${valid?'':'open'}><summary>Set up Fitness Steps on your iPhone</summary><p>Create a shortcut named <b>Fitness Steps</b> in Apple's Shortcuts app. Add these actions in order (names may differ with your iPhone language):</p>
   <ol class="plan-exercises"><li><b>Current Date</b> → <b>Set Variable</b>: name it <b>Day</b>.</li><li><b>Find Health Samples</b>: Type is <b>Steps</b>, Start Date is <b>today</b>. Turn <b>Limit off</b>. Grant read access to Steps when asked.</li><li><b>Get Details of Health Samples</b>: choose <b>Value</b> from the samples.</li><li><b>Calculate Statistics</b>: choose <b>Sum</b> of the values. If there are no samples, stop and check Health and permissions; do not assume zero.</li><li><b>Round Number</b>: round the sum to the ones place. <b>Format Number</b>: 0 decimal places and <b>Thousands Separator off</b>. Save this as variable <b>Steps</b>.</li><li><b>Format Date</b>: use variable <b>Day</b>, Custom format <b>yyyy-MM-dd</b> (lowercase yyyy).</li><li><b>Text</b>: enter <b>FITSTEPS|</b>, insert the Formatted Date variable, enter <b>|</b>, then insert <b>Steps</b>. Keep everything on one line.</li><li><b>Copy to Clipboard</b>: copy that Text. Optionally add <b>Show Notification</b>: “Open Fitness Tracker and import steps”.</li></ol>
   <p class="hint">Run the shortcut once, open this tracker, paste, review the date and save. Run it again later to update today's total; imports replace the total rather than add to it. Use the same tracker icon/browser where your existing data lives.</p><p class="hint">This setup sums today's Health samples and assumes your iPhone is the only step source. Compare the first import with Health. If another app writes steps, filter samples to your iPhone source to avoid duplicates. Do not import an empty result when access was denied.</p>
-  <a href="https://support.apple.com/guide/shortcuts/intro-to-find-and-filter-actions-apd3c845e881/ios" target="_blank" rel="noopener">Apple: finding Health samples in Shortcuts</a></details><button class="btn s" data-a="back-day">Back to day</button>`;
+  <a href="https://support.apple.com/guide/shortcuts/intro-to-find-and-filter-actions-apd3c845e881/ios" target="_blank" rel="noopener">Apple: finding Health samples in Shortcuts</a></details><button class="btn s" data-a="back-backup">Back to Backup</button>`;
 }
 
 function recentWorkouts(before=today(),limit=5){
@@ -735,9 +794,9 @@ function recentWorkouts(before=today(),limit=5){
     .filter(item=>item.workout?.exercises.some(x=>x.sets.some(s=>s.done))).slice(0,limit);
 }
 function completedSetsText(sets){return sets.filter(s=>s.done).map(s=>(s.weight!==''?s.weight+' kg':'No weight recorded')+' × '+(s.reps!==''?s.reps+' reps':'reps not recorded')).join(' · ')}
-function recentWorkoutsView(before=today()){
+function recentWorkoutsView(before=today(),showTitle=true){
   const recent=recentWorkouts(before);
-  let h='<div class="card"><h2>Recent workouts</h2><p class="hint">Last 5 previous training days with completed sets.</p>';
+  let h='<div class="card">'+(showTitle?'<h2>Recent workouts</h2>':'')+'<p class="hint">Last 5 previous training days with completed sets.</p>';
   if(!recent.length)return h+'<p class="hint">No previous completed sets yet. Mark sets as done while training to build your history.</p></div>';
   return h+recent.map(({date,workout},i)=>`<details ${i===0?'open':''} class="workout-exercise"><summary>${short(date)} · ${esc(workout.planName||'Custom workout')}</summary>${workout.exercises.filter(x=>x.sets.some(s=>s.done)).map(x=>`<p class="plan-name"><b>${esc(x.name)}</b><br><span class="sub">${esc(completedSetsText(x.sets))}</span></p>`).join('')}<button class="btn s" data-d="${date}">Open this day</button></details>`).join('')+'</div>';
 }
@@ -748,92 +807,84 @@ function previousExerciseView(name,date){
   return `<p class="hint"><b>Last performed · ${chartDate(session.date)}</b><br>${esc(completedSetsText(sets))}</p>`;
 }
 
-/* Calendar-based weight trends: missing days are never treated as zero. */
-function weightEntries(){
-  return Object.keys(db).filter(date=>/^\d{4}-\d{2}-\d{2}$/.test(date)&&fmt(new Date(date+'T12:00:00'))===date&&date<=today())
-    .map(date=>({date,value:Number(String(db[date]?.weight??'').replace(',','.').trim())}))
-    .filter(p=>Number.isFinite(p.value)&&p.value>0).sort((a,b)=>a.date.localeCompare(b.date));
+/* Daily values in local calendar time. A missing measurement is not a zero. */
+function measurements(key){
+  const end=today(),points=[];
+  for(const date of Object.keys(db).sort()){
+    if(!/^\d{4}-\d\d-\d\d$/.test(date)||date>end||fmt(new Date(date+'T12:00:00'))!==date)continue;
+    const raw=String(db[date]?.[key]??'').trim().replace(',','.');
+    if(!(key==='steps'?/^\d+$/:/^(?:\d+\.?\d*|\.\d+)$/).test(raw))continue;
+    const value=Number(raw);
+    if(key==='steps'?Number.isSafeInteger(value):value>0&&Number.isFinite(value)&&value<=1000000)points.push({date,value});
+  }
+  return points;
 }
-const weightNumber=n=>n.toLocaleString('en-GB',{minimumFractionDigits:1,maximumFractionDigits:1});
+const weightNumber=n=>n.toLocaleString('en-GB',{minimumFractionDigits:1,maximumFractionDigits:2});
 const weightChange=n=>(n>0?'+':n<0?'−':'')+weightNumber(Math.abs(n));
 const chartDate=date=>new Date(date+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
-function weightTrend(entries,date){
-  const points=entries.filter(p=>p.date>=addDays(date,-6)&&p.date<=date);
-  return points.length?points.reduce((sum,p)=>sum+p.value,0)/points.length:null;
-}
-function progressView(){return weightProgressView()+exerciseProgressView()}
-function weightProgressView(){
-  const all=weightEntries(),end=today(),start=progressRange?addDays(end,1-progressRange):(all[0]?.date||addDays(end,-29));
-  const points=all.filter(p=>p.date>=start),first=points[0],last=points.at(-1);
-  let h='<div class="top"><div><h1>Progress</h1><div class="sub">Your weight, over time</div></div></div>';
-  h+='<div class="ranges" role="group" aria-label="Chart date range">'+[[30,'30 days'],[90,'90 days'],[180,'6 months'],[0,'All time']].map(([n,label])=>`<button data-a="progress-range" data-range="${n}" aria-pressed="${progressRange===n}">${label}</button>`).join('')+'</div>';
-  if(!points.length)return h+`<div class="card big"><h2>No weight measurements in this period</h2><p class="hint">Log your morning weight in Today to start your chart.${all.length?' Try a longer date range to see earlier entries.':''}</p><button class="btn" data-a="log-weight">Log weight</button></div>`;
-  const change=last.value-first.value,avg=weightTrend(all,last.date);
-  h+=`<div class="stats"><div class="card"><h2>Latest weight</h2><div class="stat-value">${weightNumber(last.value)} <small>kg</small></div><div class="stat-note">${chartDate(last.date)}</div></div><div class="card"><h2>Period change</h2><div class="stat-value">${points.length>1?weightChange(change)+' <small>kg</small>':'—'}</div><div class="stat-note">${points.length>1?chartDate(first.date)+' → '+chartDate(last.date):'Add a second measurement'}</div></div><div class="card"><h2>7-day average</h2><div class="stat-value">${weightNumber(avg)} <small>kg</small></div><div class="stat-note">Measurements in the 7 days ending ${chartDate(last.date)}</div></div><div class="card"><h2>Measurements</h2><div class="stat-value">${points.length}</div><div class="stat-note">In the selected period</div></div></div>`;
-  h+=`<div class="card"><h2>Weight history · kg</h2><div class="legend"><span class="raw">Daily weight</span><span>7-day average</span></div>${weightChart(all,points,start,end)}<div id="chart-detail" class="chart-detail" aria-live="polite">Tap a point to see its date and weight.</div><p class="hint">The average uses recorded measurements from the previous 7 calendar days. Missing days are skipped. Lines connect recorded days.</p></div>`;
-  const weeks=Array.from({length:8},(_,i)=>{
-    const date=addDays(monday(end),(i-7)*7),values=all.filter(p=>p.date>=date&&p.date<=addDays(date,6));
-    return {date,count:values.length,value:values.length?values.reduce((s,p)=>s+p.value,0)/values.length:null};
+const stepNumber=n=>Math.round(n).toLocaleString('en-GB');
+const dayNumber=date=>Date.parse(date+'T00:00:00Z')/86400000;
+function groupReadings(points,start,end){
+  const days=dayNumber(end)-dayNumber(start)+1;
+  const span=days<=31?1:days<=98?7:days<=196?14:Math.ceil(days/24);
+  const bins=Array.from({length:Math.ceil(days/span)},(_,i)=>{
+    const from=addDays(start,i*span);
+    return {from,to:addDays(start,Math.min(days-1,i*span+span-1)),count:0,sum:0};
   });
-  const values=weeks.filter(w=>w.count).map(w=>w.value),lo=Math.min(...values)-.5,hi=Math.max(...values)+.5;
-  h+='<div class="card"><h2>Weekly averages · last 8 weeks</h2><div class="week-bars">'+weeks.map(w=>`<div class="week-column" title="${esc(chartDate(w.date)+': '+(w.count?weightNumber(w.value)+' kg, '+w.count+' measurements':'No measurements'))}"><b>${w.count?weightNumber(w.value):'—'}</b>${w.count?`<div class="week-bar" style="height:${24+80*(w.value-lo)/(hi-lo)}px"></div>`:''}<span>${chartDate(w.date)}</span></div>`).join('')+'</div><p class="hint">Weeks start on Monday. Bar heights show relative differences; the scale does not start at zero. The current week may be incomplete.</p></div>';
-  h+='<details class="card"><summary>View measurements in this period</summary>'+points.slice().reverse().map(p=>`<button class="day" data-d="${p.date}"><span>${chartDate(p.date)} ${p.date.slice(0,4)}</span><b>${weightNumber(p.value)} kg</b></button>`).join('')+'</details>';
-  return h;
+  for(const {date,value} of points){
+    const bin=bins[Math.floor((dayNumber(date)-dayNumber(start))/span)];
+    if(bin){bin.count++;bin.sum+=value}
+  }
+  return bins.map(b=>({...b,value:b.count?b.sum/b.count:null}));
 }
-function weightChart(all,points,start,end){
-  const width=440,height=240,left=46,right=16,top=16,bottom=32;
-  const trends=points.map(p=>({...p,value:weightTrend(all,p.date)}));
-  const values=[...points,...trends].map(p=>p.value),min=Math.min(...values),max=Math.max(...values),padding=Math.max(.5,(max-min)*.15),lo=min-padding,hi=max+padding;
-  const stamp=date=>Date.parse(date+'T12:00:00Z'),duration=Math.max(86400000,stamp(end)-stamp(start));
-  const x=date=>left+(stamp(date)-stamp(start))/duration*(width-left-right),y=value=>top+(hi-value)/(hi-lo)*(height-top-bottom);
-  const path=ps=>ps.map((p,i)=>(i?'L':'M')+x(p.date).toFixed(2)+','+y(p.value).toFixed(2)).join(' ');
-  let svg=`<svg class="chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Weight history from ${esc(start)} to ${esc(end)}"><title>Daily weight and 7-day average in kilograms</title>`;
-  for(let i=0;i<4;i++){const value=lo+(hi-lo)*i/3,yy=y(value);svg+=`<line class="grid" x1="${left}" x2="${width-right}" y1="${yy}" y2="${yy}"/><text x="${left-8}" y="${yy+4}" text-anchor="end">${weightNumber(value)}</text>`}
-  svg+=`<text x="${left}" y="${height-7}">${chartDate(start)}</text><text x="${width-right}" y="${height-7}" text-anchor="end">${chartDate(end)}</text><path d="${path(points)}" fill="none" stroke="#8b96a3" stroke-width="1.5"/><path d="${path(trends)}" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round"/>`;
-  points.forEach(p=>{const label=`${short(p.date)}: ${weightNumber(p.value)} kg · 7-day average ${weightNumber(weightTrend(all,p.date))} kg`;svg+=`<circle class="chart-point" cx="${x(p.date)}" cy="${y(p.value)}" r="7" fill="transparent" stroke="#8b96a3" stroke-width="1.5" tabindex="0" role="button" aria-label="${esc(label)}" data-point="${esc(label)}"><title>${esc(label)}</title></circle>`});
-  return svg+'</svg>';
+function barPanel(kind,points,start,end){
+  const steps=kind==='steps',title=steps?'Steps':'Body weight',unit=steps?'steps':'kg';
+  const display=steps?stepNumber:weightNumber;
+  const header=`<section class="card plot ${kind}"><h2>${symbolFor(kind)}${title}</h2>`;
+  if(!points.length)return header+`<div class="blank-plot">${steps?'No steps recorded':'No weight measurements'} in this period</div></section>`;
+  const last=points.at(-1),first=points[0],mean=points.reduce((s,p)=>s+p.value,0)/points.length;
+  const bins=groupReadings(points,start,end),grouped=bins.some(b=>b.from!==b.to);
+  const readings=bins.filter(b=>b.count).map(b=>b.value),min=Math.min(...readings),max=Math.max(...readings);
+  const gap=Math.max(.5,(max-min)*.22);
+  const low=steps?0:Math.max(0,Math.floor((min-gap)*10)/10);
+  const stepSize=max>=1000?1000:max>=100?100:2;
+  const high=steps?Math.max(2,Math.ceil(max/stepSize)*stepSize):Math.ceil((max+gap)*10)/10;
+  const scale=display;
+  const annotation=b=>b.count?(b.from===b.to?short(b.from):chartDate(b.from)+' – '+chartDate(b.to)+' · daily avg')+' · '+display(b.value)+' '+unit:'';
+  const active=bins.findLastIndex(b=>b.count);
+  const suffix=steps?'daily average':chartDate(last.date);
+  const stat=steps?stepNumber(points.reduce((sum,p)=>sum+p.value,0))+' total':points.length>1?weightChange(Number((last.value-first.value).toFixed(2)))+' kg':'Add a second measurement';
+  const tickCount=bins.length>=12?4:3;
+  const ticks=Array.from({length:tickCount},(_,i)=>Math.round(i*(bins.length-1)/(tickCount-1)));
+  return header+`<div class="plot-head"><div><strong>${display(steps?mean:last.value)}</strong> <span>${steps?'steps':'kg'}</span><small>${suffix}</small></div>
+    <div><b>${stat}</b><small>${steps?points.length+' '+(points.length===1?'day':'days')+' recorded':'Avg '+weightNumber(mean)+' kg'}</small></div></div>
+    <div class="plot-grid"><div class="scale" aria-hidden="true">${[high,(high+low)/2,low].map(n=>`<span>${scale(n)}</span>`).join('')}</div>
+    <div class="plot-bars" role="group" aria-label="${title} · ${grouped?'average per recorded day':'daily values'}">
+    ${bins.map((b,i)=>{
+      const label=bins.length<=7?new Date(b.from+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short'}):i===bins.length-1?chartDate(b.to):ticks.includes(i)?chartDate(b.from):'';
+      const height=b.count?Math.min(100,100*(b.value-low)/(high-low)):0;
+      return `<button class="bar-slot" type="button" ${b.count?`data-bar="${kind}" aria-pressed="${i===active}" aria-label="${esc(annotation(b))}"`:'disabled aria-label="No reading on '+b.from+'"'}>${b.count?`<span class="bar${b.value===0?' zero':''}" style="height:${height.toFixed(3)}%"></span>`:''}<span class="tick" aria-hidden="true">${label}</span></button>`;
+    }).join('')}</div></div>
+    <div id="${kind}-detail" class="plot-note" role="status">${annotation(bins[active])}</div></section>`;
+}
+function progressView(){
+  const allSteps=measurements('steps'),allWeight=measurements('weight');
+  const earliest=[allSteps[0]?.date,allWeight[0]?.date,today()].filter(Boolean).sort()[0];
+  const end=progressEnd&&progressRange?progressEnd:today();
+  const start=progressRange?addDays(end,1-progressRange):[earliest,addDays(end,-6)].sort()[0];
+  const within=p=>p.date>=start&&p.date<=end;
+  const steps=allSteps.filter(within),weight=allWeight.filter(within);
+  const dates=[...new Set([...steps,...weight].map(x=>x.date))].sort().reverse();
+  const rangeLabel=chartDate(start)+(start.slice(0,4)!==end.slice(0,4)?' '+start.slice(0,4):'')+' – '+chartDate(end)+' '+end.slice(0,4);
+  return `<div class="top"><h1>Progress</h1></div>
+    <div class="ranges" role="group" aria-label="Chart date range">${[[7,'7D'],[30,'30D'],[90,'90D'],[180,'6M'],[0,'All']].map(([n,label])=>`<button data-a="progress-range" data-range="${n}" aria-label="${n?n+' days':'All time'}" aria-pressed="${progressRange===n}">${label}</button>`).join('')}</div>
+    <div class="chart-period"><button aria-label="Previous period" data-a="period-prev" ${!progressRange||start<=earliest?'disabled':''}>‹</button><span>${rangeLabel}</span><button aria-label="Next period" data-a="period-next" ${end>=today()?'disabled':''}>›</button></div>
+    ${barPanel('steps',steps,start,end)}${barPanel('weight',weight,start,end)}
+    ${dates.length?`<details class="card"><summary>Daily entries · ${dates.length}</summary>${dates.map(date=>`<button class="day" data-d="${date}"><b>${short(date)}</b><span class="m">${esc([db[date].steps!=null?db[date].steps+' steps':'',db[date].weight?db[date].weight+' kg':''].filter(Boolean).join(' · '))}</span></button>`).join('')}</details>`:'<button class="btn" data-a="log-weight">Log weight</button>'}`;
 }
 
 function exerciseNames(){
   return [...new Set(Object.values(db).flatMap(d=>cleanWorkout(d?.workout)?.exercises.map(x=>x.name)||[]))].sort((a,b)=>a.localeCompare(b));
-}
-function exerciseSessions(name){
-  return Object.keys(db).filter(date=>/^\d{4}-\d{2}-\d{2}$/.test(date)&&fmt(new Date(date+'T12:00:00'))===date&&date<=today()).sort().flatMap(date=>{
-    const sets=(cleanWorkout(db[date]?.workout)?.exercises||[]).filter(x=>x.name===name).flatMap(x=>x.sets)
-      .filter(s=>s.done&&s.reps!==''&&Number(s.reps)>0);
-    if(!sets.length)return [];
-    const weighted=sets.filter(s=>s.weight!=='');
-    return [{date,sets,reps:sets.reduce((sum,s)=>sum+Number(s.reps),0),weight:weighted.length?Math.max(...weighted.map(s=>Number(s.weight))):null}];
-  });
-}
-function exerciseProgressView(){
-  const names=exerciseNames();
-  let h='<div class="top" style="margin-top:28px"><div><h1>Exercise progress</h1><div class="sub">Completed sets, across all training plans</div></div></div>';
-  if(!names.length)return h+'<div class="card"><p class="hint">Log exercises and mark your sets as completed to see your progress here.</p></div>';
-  if(!names.includes(progressExercise))progressExercise=names[0];
-  h+=`<div class="card"><label for="progress-exercise">Exercise</label><select class="plan-input" id="progress-exercise">${names.map(n=>`<option value="${esc(n)}" ${n===progressExercise?'selected':''}>${esc(n)}</option>`).join('')}</select><p class="hint">Uses the date range selected above. Exercises with the same name share one history, including exercises added for a single day.</p></div>`;
-  const sessions=exerciseSessions(progressExercise).filter(s=>!progressRange||s.date>=addDays(today(),1-progressRange));
-  if(!sessions.length)return h+'<div class="card"><p class="hint">No completed sets with repetitions for this exercise in this period. Mark sets as completed or select a longer date range.</p></div>';
-  for(const [key,title,unit,description] of [['weight','Heaviest completed set','kg','Highest weight per session, using completed sets with repetitions and a recorded weight.'],['reps','Total repetitions','reps','Sum of repetitions across completed sets in each session. More sets can increase this total.']]){
-    const points=sessions.filter(s=>s[key]!==null).map(s=>({date:s.date,value:s[key]}));
-    h+=`<div class="card"><h2>${title} · ${unit}</h2>${points.length?exerciseChart(points,unit):'<p class="hint">No weights recorded for these completed sets.</p>'}<p class="hint">${description}</p></div>`;
-  }
-  h+='<details class="card"><summary>Session details · '+sessions.length+' sessions</summary>'+sessions.slice().reverse().map(s=>`<button class="day" data-d="${s.date}"><div><b>${short(s.date)}</b><span class="m">${s.sets.map(row=>(row.weight!==''?esc(row.weight)+' kg':'Bodyweight / no weight')+' × '+esc(row.reps)).join(' · ')}</span></div></button>`).join('')+'</details>';
-  return h;
-}
-function exerciseChart(points,unit){
-  const width=440,height=210,left=46,right=16,top=18,bottom=32;
-  const values=points.map(p=>p.value),min=Math.min(...values),max=Math.max(...values),padding=Math.max(1,(max-min)*.15),lo=Math.max(0,min-padding),hi=max+padding;
-  const stamp=date=>Date.parse(date+'T12:00:00Z'),start=stamp(points[0].date),end=stamp(points.at(-1).date);
-  const x=p=>points.length===1?(left+width-right)/2:left+(stamp(p.date)-start)/Math.max(86400000,end-start)*(width-left-right);
-  const y=p=>top+(hi-p.value)/(hi-lo)*(height-top-bottom);
-  let svg=`<svg class="chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(progressExercise)}: ${unit} per session"><title>${esc(progressExercise)} · ${unit}. Exact values are available in session details.</title>`;
-  for(let i=0;i<4;i++){const v=lo+(hi-lo)*i/3,yy=y({value:v});svg+=`<line class="grid" x1="${left}" x2="${width-right}" y1="${yy}" y2="${yy}"/><text x="${left-8}" y="${yy+4}" text-anchor="end">${weightNumber(v)}</text>`}
-  svg+=`<path d="${points.map((p,i)=>(i?'L':'M')+x(p).toFixed(2)+','+y(p).toFixed(2)).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round"/>`;
-  points.forEach(p=>{svg+=`<circle cx="${x(p)}" cy="${y(p)}" r="4" fill="var(--acc)"><title>${short(p.date)}: ${p.value} ${unit}</title></circle>`});
-  svg+=`<text x="${left}" y="${height-7}">${chartDate(points[0].date)}</text>`;
-  if(points.length>1)svg+=`<text x="${width-right}" y="${height-7}" text-anchor="end">${chartDate(points.at(-1).date)}</text>`;
-  return svg+'</svg>';
 }
 
 function addDayExercise(date,name){
@@ -848,21 +899,33 @@ function removeDayExercise(date,index){
   workout.exercises.splice(index,1);return true;
 }
 
+function symbolFor(kind){
+  const paths={
+    edit:'<path d="M4 20l5-1 12-12-4-4L5 15zM14 6l4 4"/>',
+    weight:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M7.5 9a6 6 0 0 1 9 0M12 12l2-4"/><circle cx="12" cy="12" r="1"/>',
+    steps:'<g transform="rotate(-17 7 12)"><path d="M4 13c-1-3-.8-8 2-9 2-.8 4 2 4 5 0 1-.7 3-1 4zM4.6 16H9v1.5a2.2 2.2 0 0 1-4.4 0z"/></g><g transform="translate(9 -2) rotate(15 7 12)"><path d="M4 13c-.4-2-1-3-1-5 0-3 2-5 4-5 2 0 3 4 2.5 7L9 13zM4.4 16H9v1a2.3 2.3 0 0 1-4.6 0z"/></g>',
+    food:'<path d="M13.5 2c1 6-5.7 6.8-4 12-2.6-.6-3.1-3.4-3-5C.4 16 6.8 22 12 22c8.7 0 10.6-10.7 1.5-20z"/><path d="M10 21c-1.6-3.6 1.5-4 3-7 3 3.2 2.4 5.4 1 7"/>',
+    lift:'<path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/><path d="M8.5 8v8m7-8v8"/>',
+    sun:'<circle cx="12" cy="12" r="5" fill="currentColor"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4.2 4.2l1.5 1.5m12.6 12.6 1.5 1.5M4.2 19.8l1.5-1.5M18.3 5.7l1.5-1.5"/>'
+  };
+  return `<svg class="symbol ${kind}-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[kind]}</svg>`;
+}
+function metricTile(d,k,label,unit){
+  const steps=k==='steps';
+  return `<label class="metric ${k}" for="i-${k}"><span class="metric-label">${symbolFor(k)}${label}${symbolFor("edit")}</span>
+    <span class="metric-value"><input id="i-${k}" aria-label="${steps?'Steps':'Morning weight'}" data-k="${k}" inputmode="${steps?'numeric':'decimal'}" autocomplete="off" placeholder="–" value="${esc(d[k]??'')}"><span>${unit}</span></span></label>`;
+}
 function dayView(){
   const d=db[cur]||{},isT=cur===today();
-  let h=`<div class="top"><div><h1>${isT?'Today':short(cur)}</h1><div class="sub">${isT?long(cur):'Editing a past day'}</div></div><span class="pill ${d.done?'ok':''}">${d.done?'Completed':'In progress'}</span></div>`;
-  for(const c of CARDS){
-    h+=`<div class="card ${c.big?'big':''}"><h2>${c.t}</h2>`;
-    if(c.t==='Nutrition')h+='<div id="nutrition"><div id="food-log">'+foodLog(d)+'</div><details '+(nutrients.some(k=>d[k]!=null)?'open':'')+'><summary>Manual entries</summary><p class="sub">Enter only food not logged above. These values are added to the daily totals.</p>';
-    for(const [k,l,u,m] of c.r){
-      h+=`<div class="row">${c.big?'':`<label for="i-${k}">${l}</label>`}<div class="f"><input id="i-${k}" data-k="${k}" inputmode="${m}" autocomplete="off" placeholder="–" value="${d[k]!==undefined?esc(d[k]):''}">${u?`<span class="u">${u}</span>`:''}</div></div>`;
-    }
-    if(c.t==='Nutrition')h+='</details></div>';
-    if(c.t==='Activity')h+='<button class="btn s" data-a="open-steps">Apple Health steps</button>';
-    h+='</div>';
-  }
+  let h=`<div class="top day-head"><div><h1>${isT?'Today'+symbolFor('sun'):short(cur)}</h1><div class="sub">${isT?long(cur):'Editing a past day'}</div></div><span class="pill ${d.done?'ok':'active'}">${d.done?'Completed':'In progress'}</span></div>
+    <div class="metrics">${metricTile(d,'weight','Weight','kg')}${metricTile(d,'steps','Steps','')}</div>
+    <section class="card nutrition-card"><h2>${symbolFor('food')}Nutrition</h2>
+    <div id="nutrition"><div id="food-log">${foodLog(d)}</div><details ${nutrients.some(k=>d[k]!=null)?'open':''}><summary>Manual entries</summary>
+    <p class="sub">Only include food you haven’t logged above.</p>
+    ${nutrients.map((k,i)=>`<div class="row"><label for="i-${k}">${foodLabels[i]}</label><div class="f"><input id="i-${k}" data-k="${k}" inputmode="${i?'decimal':'numeric'}" autocomplete="off" placeholder="–" value="${esc(d[k]??'')}"></div></div>`).join('')}
+    </details></div></section>`;
   h+=workoutView(d);
-  h+=recentWorkoutsView(cur);
+  if(recentWorkouts(cur,1).length)h+=`<details class="card history"><summary>Recent workouts</summary>${recentWorkoutsView(cur,false)}</details>`;
   h+=d.done
     ?`<button class="btn" data-a="copy">Copy report</button><button class="btn s" data-a="reopen">Reopen day</button>`
     :`<button class="btn" data-a="close">Close day and copy report</button>`;
@@ -969,7 +1032,7 @@ function cleanWorkout(value){
 }
 function workoutView(d){
   const w=d.workout;
-  let h=`<div class="card"><h2>Workout</h2><label class="workout-toggle"><input id="workout-enabled" type="checkbox" ${w?'checked':''}>I trained this day</label>`;
+  let h=`<div class="card workout-card"><label class="workout-toggle">${symbolFor("lift")}Workout<input id="workout-enabled" type="checkbox" aria-label="I trained this day" ${w?"checked":""}></label>`;
   if(!w)return h+'</div>';
   h+=`<label for="workout-plan">Training plan</label><select id="workout-plan" class="plan-input"><option value="">${w.planName?'Change training plan…':'Choose training plan…'}</option>${plans.map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('')}</select>`;
   if(!plans.length)h+='<p class="hint">Create a training plan in Exercises to select it here.</p><button class="btn s" data-a="open-plans">Go to Exercises</button>';
@@ -1013,7 +1076,7 @@ function exercisesView(){
   <button class="btn" type="submit">${editing?'Save changes':'Add plan'}</button>${editing?'<button class="btn s" type="button" data-a="cancel-edit-plan">Cancel</button>':''}</form>`;
   if(!plans.length)h+='<p class="hint">No training plans yet. Add your first plan above.</p>';
   plans.forEach((p,i)=>{h+=`<div class="card"><h2 class="plan-name">${esc(p.name)}</h2><ol class="plan-exercises">${p.exercises.map(x=>'<li>'+esc(x)+'</li>').join('')}</ol><button class="btn s" data-a="edit-plan" data-index="${i}">Edit plan</button><button class="btn s" data-a="delete-plan" data-index="${i}">Delete plan</button></div>`});
-  return recentWorkoutsView()+h;
+  return h+recentWorkoutsView();
 }
 
 function backupView(){
@@ -1026,6 +1089,7 @@ function backupView(){
    <div class="row"><label>Last backup</label><b>${lb?short(lb):'Never'}</b></div></div>
   ${syncSettings()}
   ${cloudSettings()}
+  <button class="btn s" data-a="open-steps">Import steps manually</button>
   <button class="btn" data-a="export">Export backup</button>
   <button class="btn s" data-a="import">Restore from file</button>
   <p class="hint">Export opens the iPhone share sheet. Choose Save to Files and keep the file somewhere safe, for example iCloud Drive. Restoring replaces local data and turns off food sync. The cloud copy is unchanged.</p>
@@ -1174,7 +1238,7 @@ document.addEventListener('change',async e=>{
     if(tab==='steps'){render();$('steps-file').parentElement.scrollIntoView({block:'start'});if(stepsImportError)toast(stepsImportError)}
     return;
   }
-  if(e.target.id==='progress-exercise'){progressExercise=e.target.value;render();return}
+
   if(e.target.dataset&&e.target.dataset.workout==='done'){
     const w=db[cur]&&db[cur].workout,x=w&&w.exercises[Number(e.target.dataset.ex)];
     const row=x&&x.sets[Number(e.target.dataset.set)];if(!row)return;
@@ -1246,6 +1310,12 @@ document.addEventListener('input',e=>{
 document.addEventListener('click',async e=>{
   const dd=e.target.closest('[data-d]');
   if(dd){cur=dd.dataset.d;tab='day';render();toTop();return}
+  const bar=e.target.closest('[data-bar]');
+  if(bar){
+    for(const b of bar.parentElement.querySelectorAll('[data-bar]'))b.setAttribute('aria-pressed',String(b===bar));
+    $(bar.dataset.bar+'-detail').textContent=bar.getAttribute('aria-label');
+    return;
+  }
   const a=e.target.closest('[data-a]');if(!a)return;
   const act=a.dataset.a;
   if(['food-enable','food-pause','food-refresh','muse-key','muse-revoke','muse-guide','copy-key','hide-key'].includes(act)){
@@ -1270,7 +1340,7 @@ document.addEventListener('click',async e=>{
     return;
   }
   if(act==='open-steps'){stepBatch=[];tab='steps';render();toTop();return}
-  if(act==='back-day'){tab='day';render();toTop();return}
+  if(act==='back-backup'){tab='bk';render();toTop();return}
   if(act==='review-steps'){stepsImportText=$('steps-text').value;stepsImportError='';render();return}
   if(act==='paste-steps'){
     try{stepsImportText=await navigator.clipboard.readText();stepsImportError=''}
@@ -1293,7 +1363,11 @@ document.addEventListener('click',async e=>{
     }
     return;
   }
-  if(act==='progress-range'){progressRange=Number(a.dataset.range);render();return}
+  if(act==='progress-range'){progressRange=Number(a.dataset.range);progressEnd='';render();return}
+  if(act==='period-prev'||act==='period-next'){
+    const end=addDays(progressEnd||today(),progressRange*(act==='period-prev'?-1:1));
+    progressEnd=end>=today()?'':end;render();return;
+  }
   if(act==='log-weight'){cur=today();tab='day';render();toTop();$('i-weight').focus();return}
   if(act==='open-plans'){tab='ex';render();toTop();return}
   if(act==='add-set'||act==='remove-set'){
@@ -1336,10 +1410,7 @@ $('n-list').onclick=()=>{weekStart=monday(today());tab='list';render();toTop()};
 $('n-ex').onclick=()=>{tab='ex';render();toTop()};
 $('n-bk').onclick=()=>{tab='bk';render();toTop()};
 $('n-progress').onclick=()=>{tab='progress';render();toTop()};
-function showChartPoint(e){const point=e.target.closest('[data-point]');if(point&&$('chart-detail'))$('chart-detail').textContent=point.dataset.point}
-document.addEventListener('click',showChartPoint);
-document.addEventListener('focusin',showChartPoint);
-document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-point]')){e.preventDefault();showChartPoint(e)}});
+
 $('cp').onclick=async()=>{const ok=await copy($('rep').textContent);toast(ok?'Copied to clipboard':'Copy failed')};
 $('cl').onclick=()=>$('sheet').classList.remove('show');
 $('sheet').onclick=e=>{if(e.target.id==='sheet')$('sheet').classList.remove('show')};

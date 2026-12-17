@@ -17,23 +17,40 @@ const context = vm.createContext({
 const source = fs.readFileSync('index.html', 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
 vm.runInContext(source, context);
 const run = code => vm.runInContext(code, context);
-assert.match(run('progressView()'), /No weight measurements/);
-run("db={[today()]:{weight:'80'}}");
-assert.match(run('progressView()'), /Add a second measurement/);
-assert.doesNotMatch(run('progressView()'), /NaN|Infinity/);
-run("db={[addDays(today(),-8)]:{weight:'100'},[addDays(today(),-6)]:{weight:'82'},[today()]:{weight:'80'},[addDays(today(),1)]:{weight:'70'},'2026-02-31':{weight:'90'},[addDays(today(),-1)]:{weight:'invalid'}}");
-assert.equal(run('weightTrend(weightEntries(),today())'), 81);
-assert.equal(run('weightEntries().length'), 3);
-assert.match(run('progressView()'), /−20.0/);
-assert.doesNotMatch(run('progressView()'), /NaN|Infinity/);
-run("db={[today()]:{weight:'80,5'},[addDays(today(),-40)]:{weight:'90'}};progressRange=30");
-assert.equal(run('weightEntries().at(-1).value'), 80.5);
-assert.match(run('progressView()'), /Add a second measurement/);
-run('progressRange=0');
-assert.match(run('progressView()'), /−9.5/);
-run("db={[addDays(today(),-100)]:{weight:'80'}};progressRange=0");
-assert.doesNotMatch(run('progressView()'), /NaN|Infinity/);
-console.log('PASS: empty history, single entry, calendar averages, invalid/future dates, comma decimals, date filters and old history.');
+assert.match(run('progressView()'),/No weight measurements/);
+assert.match(run('progressView()'),/No steps recorded/);
+assert.equal(run('progressRange'),7);
+run("db={[today()]:{weight:'80',steps:0}}");
+assert.match(run('progressView()'),/Add a second measurement/);
+assert.match(run('progressView()'),/class="bar zero"/);
+assert.doesNotMatch(run('progressView()'),/NaN|Infinity/);
+run(`db={[addDays(today(),-8)]:{weight:'100',steps:10000},[addDays(today(),-6)]:{weight:'82',steps:0},
+  [addDays(today(),-3)]:{weight:'',steps:-10},[addDays(today(),-2)]:{weight:'?',steps:2.5},
+  [today()]:{weight:'80,5',steps:'5000'},[addDays(today(),1)]:{weight:'70',steps:123},
+  '2026-02-31':{weight:'10',steps:4000}}`);
+assert.equal(run("measurements('weight').length"),3);
+assert.equal(run("measurements('steps').length"),3);
+const week=run('progressView()');
+assert.equal((week.match(/class="bar-slot"/g)||[]).length,14);
+assert.equal((week.match(/data-bar="steps"/g)||[]).length,2);
+assert.match(week,/2,500/);
+assert.match(week,/−1.5 kg/);
+assert.match(week,/80.5 kg/);
+assert.doesNotMatch(week,/NaN|Infinity/);
+run('progressEnd=addDays(today(),-7)');
+assert.match(run('progressView()'),/10,000 total/);
+assert.doesNotMatch(run('progressView()'),/80.5 kg/);
+run("progressEnd='';progressRange=30");
+assert.match(run('progressView()'),/−19.5 kg/);
+for(const period of [90,180,0]){
+  run("progressRange="+period+";db[addDays(today(),-720)]={weight:78,steps:345}");
+  const chart=run("progressView()");
+  assert.match(chart,/daily avg/);
+  assert.doesNotMatch(chart,/NaN|Infinity/);
+  assert.ok((chart.match(/class="bar-slot"/g)||[]).length<=60);
+}
+assert.equal(run("groupReadings(measurements('steps'),addDays(today(),-90),today()).at(-1).value"),2500);
+console.log('PASS: steps and weight bars, missing and zero readings, calendar periods and daily averages.');
 
 // Day-level edits must never mutate plans or other days, including future prefill.
 run(`plans=[{id:'a',name:'Plan A',exercises:['Squat','Bench']}];
@@ -52,26 +69,17 @@ assert.equal(run("addDayExercise(cur,'   ')"), false);
 assert.equal(run('removeDayExercise(cur,-1)'), false);
 assert.equal(run("cleanWorkout(JSON.parse(JSON.stringify(db[cur].workout))).exercises[1].name"), 'Row');
 assert.match(run('workoutView(db[cur])'), /day-exercise-form/);
-run(`db={};progressRange=30;progressExercise='Row';
+run(`db={};progressRange=30;
  db[today()]={workout:{planName:'A',exercises:[{name:'Row',sets:[
  {weight:'60',reps:'8',done:true},{weight:'70',reps:'6',done:true},
  {weight:'100',reps:'12',done:false},{weight:'',reps:'10',done:true},
  {weight:'200',reps:'',done:true},{weight:'200',reps:'0',done:true}]}]}};
  db[addDays(today(),-40)]={workout:{planName:'B',exercises:[{name:'Row',sets:[{weight:'50',reps:'8',done:true}]}]}};`);
-assert.equal(run("exerciseSessions('Row').length"), 2);
-assert.equal(run("exerciseSessions('Row').at(-1).weight"), 70);
-assert.equal(run("exerciseSessions('Row').at(-1).reps"), 24);
-assert.match(run('progressView()'), /Heaviest completed set/); // No body weight required.
-assert.match(run('exerciseProgressView()'), /1 sessions/);
-assert.doesNotMatch(run('exerciseProgressView()'), /NaN|Infinity/);
-run('progressRange=0');
-assert.match(run('exerciseProgressView()'), /2 sessions/);
-run("db[today()].workout.exercises[0].sets=[{weight:'0',reps:'5',done:true}]");
-assert.equal(run("exerciseSessions('Row').at(-1).weight"), 0);
-assert.doesNotMatch(run('exerciseProgressView()'), /NaN|Infinity/);
-run("db[today()].workout.exercises[0].sets=[{weight:'',reps:'5',done:true}];progressRange=30");
-assert.match(run('exerciseProgressView()'), /No weights recorded/);
-console.log('PASS: day-only additions/removals, plan isolation, backup round-trip, future plan prefill, completed-set charts, date filters, zero/bodyweight handling.');
+assert.equal(run('recentWorkouts(addDays(today(),1)).length'),2);
+assert.match(run("previousExerciseView('Row',addDays(today(),1))"),/70 kg × 6 reps/);
+assert.doesNotMatch(run("previousExerciseView('Row',addDays(today(),1))"),/100 kg/);
+assert.doesNotMatch(run('progressView()'),/Exercise progress|Heaviest completed set|progress-exercise|Row/);
+console.log('PASS: day-only changes, plan isolation, backup, prefill and completed sets without exercise charts.');
 
 run("db={[today()]:{weight:'80',notes:'keep',done:1,workout:{planName:'A',exercises:[]}}}");
 assert.equal(run("importSteps('FITSTEPS|'+today()+'|1234')"), run('today()'));
@@ -121,8 +129,8 @@ assert.match(run('exerciseChoiceView(db[cur].workout,0,cur)'),/60 kg × 8 reps/)
 assert.match(run('exerciseChoiceView(db[cur].workout,0,cur)'),/Used instead on/);
 assert.equal(run("switchDayExercise(cur,0,'Barbell bench');db[cur].workout.exercises[0].sets[0].weight"),'60');
 assert.equal(run('db[cur].workout.exercises[0].sets[0].done'),false);
-assert.equal(run("exerciseSessions('Dumbbell bench').length"),0); // Inactive same-day draft isn't a performed exercise.
-assert.equal(run("exerciseSessions('Barbell bench')[0].weight"),60);
+assert.equal(run("lastExerciseResult('Dumbbell bench',addDays(cur,1))"),null); // Inactive drafts don't count.
+assert.equal(run("lastExerciseResult('Barbell bench',addDays(cur,1)).sets[0].weight"),'60');
 assert.equal(run("switchDayExercise(cur,0,'   ')"),false);
 assert.equal(run("switchDayExercise(cur,50,'Invalid')"),false);
 run("db[cur].workout.exercises[0].sets[0]={weight:'65',reps:'6',done:true}");
@@ -167,7 +175,9 @@ for(const el of elements.values())Object.assign(el.classList,{add(){},remove(){}
 context.document.getElementById('toast').classList={add(){},remove(){}};
 run("cur=today();db={[cur]:{kcal:'100',p:'5',act:'8',rest:'9',sh:'7'}};plans=[];recipes=[]");
 assert.doesNotMatch(run('dayView()'),/Active calories|Resting calories|Sleep/);
-assert.match(run('dayView()'),/data-a="open-steps"/);
+assert.doesNotMatch(run('dayView()'),/data-a="open-steps"|Apple Health steps/);
+assert.match(run('backupView()'),/data-a="open-steps">Import steps manually/);
+assert.match(run('dayView()'),/id="i-weight"[\s\S]*id="i-steps"/);
 assert.doesNotMatch(run('report(cur)'),/burned|SLEEP/);
 run("commitRecipes([cleanRecipe({name:'<Pancakes>',yield:'4',ingredients:[{name:'Batter',grams:300,kcal:200,p:10},{name:'Jam',grams:100,kcal:200,p:0}]})]);logMeal(recipes[0],'1,5')");
 assert.equal(run('dailyNutrition(db[cur]).kcal'),400);

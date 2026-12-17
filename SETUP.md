@@ -76,12 +76,12 @@ npx wrangler@latest secret put STEPS_TOKEN
 2. W Skrótach utwórz **Fitness Steps**. Pobierz bieżącą datę, a następnie znajdź próbki zdrowia typu Kroki z datą rozpoczęcia „dzisiaj”, bez limitu liczby próbek. Nadaj dostęp do odczytu kroków. Jeśli nie ma próbek, zakończ bez wysyłania zera.
 3. Pobierz wartości próbek, oblicz sumę, zaokrąglij do pełnej liczby i wyłącz separator tysięcy. Sformatuj datę z pierwszej czynności jako `yyyy-MM-dd`.
 4. Dodaj **Pobierz zawartość adresu URL** i użyj adresu Workera z końcówką `/steps`. Wybierz metodę POST, nagłówek `Authorization` z wartością `Bearer TWOJ_STEPS_TOKEN` (jedna spacja po Bearer, wstaw rzeczywisty drugi klucz). W treści żądania wybierz JSON i dodaj pola `date` z datą jako tekstem oraz `steps` z wynikiem sumowania jako liczbą. Użyj zmiennych Skrótu. [Żądania API w Skrótach](https://support.apple.com/guide/shortcuts/request-your-first-api-apd58d46713f/ios).
-5. Uruchom raz na odblokowanym iPhonie, potwierdź dostęp i sprawdź, czy odpowiedź zawiera `saved: true`. W aplikacji wybierz **Apple Health steps → Sync now**. Porównaj liczbę ze Zdrowiem. KV może potrzebować chwili na udostępnienie zmiany.
+5. Uruchom raz na odblokowanym iPhonie, potwierdź dostęp i sprawdź, czy odpowiedź zawiera `saved: true`. W aplikacji wybierz **Backup → Connect steps & meal AI → Sync now**. Porównaj liczbę ze Zdrowiem. KV może potrzebować chwili na udostępnienie zmiany.
 6. W **Skróty → Automatyzacja → Pora dnia** wybierz codziennie o 23:55 i automatyczne uruchomienie tego skrótu. To stan na godzinę wysłania. [Przy zablokowanym telefonie](https://developer.apple.com/documentation/healthkit/protecting-user-privacy) odczyt może się nie udać. Dla pełnej doby można ustawić drugie uruchomienie rano, ustawiając w kopii Skrótu zarówno filtr próbek, jak i datę na wczoraj.
 
 Aplikacja pobiera kroki przy otwarciu lub powrocie na ekran. Ponowne przesłanie tej samej daty zastępuje zsynchronizowany wynik. Ręczne wpisy mają pierwszeństwo. Aby ponownie synchronizować konkretną datę, wyczyść ręczną liczbę kroków i wybierz **Sync now**.
 
-**Bez Cloudflare** zakończ Skrót na kroku 3 i utwórz tekst `FITSTEPS|2026-12-16|8450`, podstawiając zmienne zamiast przykładowej daty i liczby. Skopiuj go do schowka albo dopisuj codziennie po jednym wierszu do tego samego pliku TXT. W **Today → Apple Health steps** wklej wynik lub wybierz **Choose steps file**, przejrzyj zmiany i zapisz.
+**Bez Cloudflare** zakończ Skrót na kroku 3 i utwórz tekst `FITSTEPS|2026-12-16|8450`, podstawiając zmienne zamiast przykładowej daty i liczby. Skopiuj go do schowka albo dopisuj codziennie po jednym wierszu do tego samego pliku TXT. W **Backup → Import steps manually** wklej wynik lub wybierz **Choose steps file**, przejrzyj zmiany i zapisz.
 
 ## Co opuszcza telefon
 
