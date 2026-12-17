@@ -15,7 +15,7 @@
 :root{--bg:#f6f6fc;--card:#fff;--field:#f4f4fa;--line:#e6e6f0;--txt:#21213b;--mut:#64667d;--acc:#6444ce;color-scheme:light}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
-body{position:fixed;inset:0;height:auto;display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden;padding-top:env(safe-area-inset-top,0px)}
+body{position:fixed;inset:0;height:auto;max-height:var(--visible-height,100%);display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden;padding-top:env(safe-area-inset-top,0px)}
 #app{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .wrap{max-width:520px;margin:0 auto;padding:16px 16px 12px}
 .top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;gap:12px}
@@ -44,16 +44,14 @@ textarea{width:100%;min-height:84px;background:var(--field);border:1px solid var
 .hint{color:var(--mut);font-size:14px;margin:14px 4px}
 details.card summary{cursor:pointer;color:var(--mut)}
 details.card[open] summary{margin-bottom:10px}
-nav{flex:none;display:flex;background:var(--bg);border-top:1px solid var(--line);padding-bottom:min(env(safe-area-inset-bottom,0px),12px)}
-nav button{flex:1;background:none;border:0;color:var(--mut);font:inherit;font-size:12px;padding:10px 0 9px;display:flex;flex-direction:column;align-items:center;gap:3px}
-nav button.on{color:var(--acc)}
-nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-/* Home Screen apps have no Safari toolbar. Use the full standalone viewport;
-   iOS can report a shortened fixed containing block / dynamic viewport here. */
-@media (display-mode:standalone),(display-mode:fullscreen){
-  body{inset:0 0 auto;height:100vh}
-  nav{padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
-}
+/* Keep the tabs in a separate grid row so the last action scrolls clear of them. */
+nav{padding:6px max(10px,env(safe-area-inset-right,0px)) max(8px,calc(env(safe-area-inset-bottom,0px) - var(--outside-bottom,0px))) max(10px,env(safe-area-inset-left,0px))}
+.tabs{max-width:500px;margin:auto;display:flex;background:var(--card);border:1px solid var(--line);border-radius:26px;padding:4px;box-shadow:0 3px 12px #2823490b}
+.tabs button{position:relative;flex:1;min-width:0;min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px 0;border:none;border-radius:21px;background:none;color:var(--mut);font:inherit;font-size:12px;line-height:1.2;font-weight:550}
+.tabs button.on{background:#eee9ff;color:var(--acc);font-weight:700}
+.tabs svg{width:23px;height:23px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+.tabs button.on svg{stroke-width:2.15}
+@media(max-width:360px){.tabs button{font-size:11px}nav{padding-inline:6px}}
 #sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;z-index:9}
 #sheet.show{display:flex}
 .box{background:var(--card);width:100%;max-height:88%;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));max-width:520px;margin:0 auto}
@@ -162,29 +160,37 @@ button:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-
 .food-actions{grid-template-columns:1.2fr 1fr;margin-bottom:2px}
 .food-actions button{background:#f0edff;border:0;font-size:14px;font-weight:600}
 .food-actions button:last-child{background:var(--acc);color:white}
-nav{background:var(--card);box-shadow:0 -4px 14px #20155106}
-nav button{font-weight:550;min-width:0;gap:2px;position:relative}
-nav button.on{font-weight:700}
-nav button.on:before{content:'';position:absolute;top:0;width:36px;height:3px;border-radius:0 0 6px 6px;background:var(--acc)}
-nav button.on svg{stroke-width:2.2}
 @media(max-width:360px){
   .wrap{padding-inline:10px}.metric{padding-inline:12px}.macros{gap:7px}.macros b{font-size:12px}
-  .food-actions button{font-size:12px}nav button{font-size:11px}
+  .food-actions button{font-size:12px}
 }
 .food-entry{border-top:1px solid var(--line);padding:11px 0}.food-entry .sub{font-size:13px}
 #goal-form{margin:12px 0}#goal-form .food-grid{margin-top:12px}
 #day-food-status{font-size:13px}.food-action{flex-shrink:0}
+/* Leave room between the day action and the tab bar on phones. */
+@media(max-width:520px){
+  .wrap:has(.day-head){padding-block:10px}
+  .day-head{margin-bottom:12px}
+  .metric{padding-block:12px 10px}
+  .metrics,.nutrition-card,.workout-card,.history{margin-bottom:10px}
+  .nutrition-card{padding-block:12px 10px}
+  .nutrition-card h2{margin-bottom:4px}
+  #nutrition summary{padding:6px 0}
+  .workout-card{padding-block:7px}
+  .history{padding-block:11px}
+  .day-head~.btn{padding-block:13px}
+}
 </style>
 </head>
 <body>
 <div id="app"></div>
-<nav>
+<nav aria-label="Main"><div class="tabs">
   <button id="n-day"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>Today</button>
   <button id="n-list"><svg viewBox="0 0 24 24"><path d="M7 3v4m10-4v4M3 10h18M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2"/></svg>Days</button>
   <button id="n-ex"><svg viewBox="0 0 24 24"><path d="M6 8v8M3 10v4M18 8v8M21 10v4M6 12h12"/></svg>Exercises</button>
   <button id="n-progress"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 16v-6m6 6V4m6 12V8"/></svg>Progress</button>
   <button id="n-bk"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg>Backup</button>
-</nav>
+</div></nav>
 <input type="file" id="file" accept=".json,application/json" hidden>
 <div id="sheet"><div class="box">
   <h3>Report copied</h3>
@@ -194,6 +200,32 @@ nav button.on svg{stroke-width:2.2}
 </div></div>
 <div id="toast"></div>
 <script>
+// A Home Screen web app can have a smaller visible frame than its CSS viewport.
+// Count the bottom safe space only once when the frame already ends above it.
+function homeFrame(inner,visible,screenHeight,topInset){
+  const height=Math.floor(visible>0?Math.min(inner,visible):inner);
+  const gap=screenHeight-height;
+  const outside=topInset>0&&Math.abs(gap-topInset)<=1?Math.max(0,gap):0;
+  return {height,outside};
+}
+function fitHomeScreen(){
+  const view=window.visualViewport;
+  if(view&&view.scale!==1)return;
+  const top=parseFloat(getComputedStyle(document.body).paddingTop);
+  const {height,outside}=homeFrame(window.innerHeight,view?.height,window.screen.height,top);
+  if(!height)return;
+  const style=document.documentElement.style;
+  style.setProperty('--visible-height',height+'px');
+  style.setProperty('--outside-bottom',outside+'px');
+}
+if(typeof window!=='undefined'&&(navigator.standalone||window.matchMedia?.('(display-mode: standalone), (display-mode: fullscreen)').matches)){
+  fitHomeScreen();
+  window.addEventListener('pageshow',fitHomeScreen);
+  window.addEventListener('resize',fitHomeScreen);
+  window.visualViewport?.addEventListener('resize',fitHomeScreen);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)fitHomeScreen()});
+}
+
 const K='fit.days.v1',KB='fit.lastBackup',KP='fit.plans.v1';
 let plans=[],editingPlan=null;
 try{plans=cleanPlans(JSON.parse(localStorage.getItem(KP)||'[]'))}catch(e){}

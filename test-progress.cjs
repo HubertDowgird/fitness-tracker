@@ -17,6 +17,14 @@ const context = vm.createContext({
 const source = fs.readFileSync('index.html', 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
 vm.runInContext(source, context);
 const run = code => vm.runInContext(code, context);
+// The iPhone Home Screen may clip a full-height CSS viewport at 812 of 874 points.
+assert.equal(run('homeFrame(874,812,874,62).height'),812);
+assert.equal(run('homeFrame(812,874,874,62).height'),812);
+assert.equal(run('homeFrame(812,812,874,62).outside'),62);
+assert.equal(run('homeFrame(874,874,874,62).outside'),0);
+assert.equal(run('homeFrame(874,498,874,62).outside'),0);
+assert.equal(run('homeFrame(812,undefined,874,62).height'),812);
+console.log('PASS: full and clipped Home Screen viewports, keyboard and fallback.');
 assert.match(run('progressView()'),/No weight measurements/);
 assert.match(run('progressView()'),/No steps recorded/);
 assert.equal(run('progressRange'),7);
