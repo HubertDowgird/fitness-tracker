@@ -176,6 +176,20 @@ assert.equal(run('dailyNutrition(db[cur]).f'),undefined);
 assert.match(run('listView()'),/400 kcal/);
 assert.match(run('dayView()'),/&lt;Pancakes&gt;/);
 assert.match(run('report(cur)'),/Calories consumed: 400/);
+// Exercise the actual screen transition before mocking any input elements.
+const openQuickAdd = () => run("showFood('quick');$('app').innerHTML");
+const blankMeal = openQuickAdd();
+assert.match(blankMeal, /id="quick-form"/);
+assert.doesNotMatch(blankMeal, /data-a="estimate-meal"/);
+for (const key of ['kcal','p','c','f']) {
+  assert.match(blankMeal, new RegExp('name="'+key+'"[^>]*value=""'));
+}
+const editMeal = run("showFood('meal',0);$('app').innerHTML");
+assert.match(editMeal, /name="kcal"[^>]*value="800"/);
+assert.match(editMeal, /name="amount"[^>]*value="1.5"/);
+assert.match(editMeal, /Save changes/);
+assert.doesNotMatch(editMeal, /data-a="estimate-meal"/);
+run("tab='day';render()");
 run("recipes[0].yield=8;commitRecipes(recipes);save()");
 assert.equal(run('dailyNutrition(db[cur]).kcal'),400);
 assert.equal(run("cleanRecipe({name:'Test',yield:2,kcal:'30,5'}).kcal"),30.5);
@@ -232,6 +246,7 @@ console.log('PASS: nutrition, servings, snapshots, legacy backups, hidden fields
   assert.equal(run('db[addDays(cur,-1)].steps'),'1400');
   assert.equal(keys.size,1);
   assert.ok(!run('backupJson()').includes(env.APP_TOKEN));
+  assert.match(openQuickAdd(), /data-a="estimate-meal"/);
   const fields={kcal:{value:''},p:{value:''},c:{value:''},f:{value:''}};
   const el=context.document.getElementById;
   Object.assign(el('quick-form'),{isConnected:true,elements:{namedItem:k=>fields[k]},dataset:{}});

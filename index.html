@@ -245,8 +245,8 @@ function foodLog(d){
     <button class="food-action" data-a="change-meal" data-i="${i}">Edit</button></div>`).join('')}
   <div class="dn food-actions"><button data-a="recipes">Recipes</button><button data-a="quick-food">Quick add / AI</button></div>`;
 }
-function foodInputs(item={}){
-  return nutrients.map((k,i)=>`<label>${foodLabels[i]}<input class="plan-input" inputmode="decimal" name="${k}" ${i===0?'required':''} value="${esc(item[k]??'')}" placeholder="${i===0?'Required':'Optional'}"></label>`).join('');
+function foodInputs(item){
+  return nutrients.map((k,i)=>`<label>${foodLabels[i]}<input class="plan-input" inputmode="decimal" name="${k}" ${i===0?'required':''} value="${esc(item?.[k]??'')}" placeholder="${i===0?'Required':'Optional'}"></label>`).join('');
 }
 function ingredientView(item={}){
   return `<fieldset class="ingredient"><legend>Ingredient</legend>
